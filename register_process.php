@@ -12,7 +12,7 @@ $last_name  = trim($_POST['last_name']);
 $email      = trim($_POST['email']);
 $password   = $_POST['password'];
 
-if (empty($first_name) || empty($last_name) || empty($email) || empty($password)) {
+if (empty($first_name) || empty($last_name) |S| empty($email) || empty($password)) {
     die("<script>alert('All fields required!'); window.location='register.php';</script>");
 }
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
