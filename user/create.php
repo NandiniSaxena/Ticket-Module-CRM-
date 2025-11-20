@@ -73,11 +73,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="sidebar">
     <h4>Helpdesk</h4>
     <a href="dashboard.php">Dashboard</a>
-    <a href="alltickets">All Tickets</a>
-    <a href="#">Unassigned</a>
-    <a href="#">Pending</a>
+    <a href="alltickets.php">All Tickets</a>
+    <a href="unassigned.php">Unassigned</a>
+    <a href="pending.php">Pending</a>
     <a href="create.php" class="active">Create Ticket</a>
-    <a href="#">Team Members</a>
+    <a href="profile.php">My Profile</a>
 </div>
 
 <div class="topbar">

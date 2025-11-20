@@ -97,7 +97,6 @@ $unassigned_tickets = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_
                 </li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="admin_profile.php"><i class="bi bi-person"></i> Profile</a></li>
-                <a href="admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
                 <li><a class="dropdown-item text-danger" href="../logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
             </ul>
         </div>

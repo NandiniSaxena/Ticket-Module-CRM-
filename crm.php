@@ -196,7 +196,6 @@
 
         <ul class="menu">
             <li><a href="crm.php">Home</a></li>
-            <li><a href="guest_tickets.php">Tickets</a></li>
             <li><a href="guest_users.php">Users</a></li>
             <li><a href="#features">Features</a></li>
         </ul>

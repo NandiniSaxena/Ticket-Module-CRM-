@@ -72,9 +72,9 @@ $recent_tickets = $stmt->get_result();
     <a href="dashboard.php" class="active">Dashboard</a>
     <a href="alltickets.php">All Tickets</a>
     <a href="unassigned.php">Unassigned</a>
-    <a href="#">Pending</a>
+    <a href="pending.php">Pending</a>
     <a href="create.php">Create Ticket</a>
-    <a href="#">Team Members</a>
+    <a href="profile.php">My Profile</a>
 </div>
 
 <div class="topbar">

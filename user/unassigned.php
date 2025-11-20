@@ -10,20 +10,16 @@ if (!isset($_SESSION['user_id'])) {
 $fullName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 $fullName = $fullName ?: "User";
 $email    = $_SESSION['email'] ?? "user@example.com";
+$user_id  = $_SESSION['user_id'];
 
-
+// Fetch only unassigned tickets of this user
 $stmt = $conn->prepare("
-    SELECT 
-        t.id, t.subject, t.status, t.priority, t.team, t.created_at,
-        CONCAT(r.first_name, ' ', r.last_name) as requester_name,
-        a.assigned_to,
-        CONCAT(ag.first_name, ' ', ag.last_name) as agent_name
-    FROM tickets t
-    LEFT JOIN users r ON t.requester_id = r.id
-    LEFT JOIN users ag ON t.assigned_to = ag.id
-    WHERE t.deleted_at IS NULL
+    SELECT t.id, t.subject, t.description, t.status, t.priority, t.team, t.created_at
+    FROM tickets t 
+    WHERE t.requester_id = ? AND t.assignee_id IS NULL AND t.deleted_at IS NULL
     ORDER BY t.created_at DESC
 ");
+$stmt->bind_param("i", $user_id);
 $stmt->execute();
 $tickets = $stmt->get_result();
 ?>
@@ -32,7 +28,7 @@ $tickets = $stmt->get_result();
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Unassigned & Assigned Tickets - Helpdesk</title>
+    <title>Unassigned Tickets</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <style>
@@ -55,8 +51,7 @@ $tickets = $stmt->get_result();
             border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
         }
         .content { margin-left: 240px; padding: 90px 30px 30px; }
-        .assigned-badge { background: #d4edda; color: #155724; }
-        .unassigned-badge { background: #f8d7da; color: #721c24; }
+        .profile-btn { background: none; border: none; padding: 0; }
     </style>
 </head>
 <body>
@@ -65,17 +60,17 @@ $tickets = $stmt->get_result();
     <h4>Helpdesk</h4>
     <a href="dashboard.php">Dashboard</a>
     <a href="alltickets.php">All Tickets</a>
-    <a href="unassigned.php" class="active">Assignment Overview</a>
-    <a href="#">Pending</a>
+    <a href="unassigned.php" class="active">Unassigned</a>
+    <a href="pending.php">Pending</a>
     <a href="create.php">Create Ticket</a>
-    <a href="#">Team Members</a>
+    <a href="profile.php">My Profile</a>
 </div>
 
 <div class="topbar">
-    <div><strong>Assignment Overview</strong></div>
+    <div><strong>Unassigned Tickets</strong></div>
     <div class="d-flex align-items-center">
         <span class="fw-bold me-3"><?php echo htmlspecialchars($fullName); ?></span>
-        <div class="profile-dropdown">
+        <div class="dropdown">
             <button class="profile-btn" data-bs-toggle="dropdown">
                 <i class="bi bi-person-circle fs-3"></i>
             </button>
@@ -93,104 +88,81 @@ $tickets = $stmt->get_result();
 </div>
 
 <div class="content">
-    <h3 class="mb-4">All Tickets - Assignment Status</h3>
+    <h2 class="mb-4">My Unassigned Tickets (<?= $tickets->num_rows ?>)</h2>
 
+    <?php if ($tickets->num_rows > 0): ?>
     <div class="card shadow-sm">
         <div class="card-body p-0">
-            <?php if ($tickets->num_rows > 0): ?>
             <div class="table-responsive">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>No.</th>
+                            <th>ID</th>
                             <th>Subject</th>
-                            <th>Requester</th>
                             <th>Priority</th>
                             <th>Team</th>
-                            <th>Status</th>
-                            <th>Assigned To</th>
                             <th>Created</th>
                             <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php 
-                        $counter = 1;
-                        while ($t = $tickets->fetch_assoc()): 
-                        ?>
+                        <?php $counter = 1; while ($t = $tickets->fetch_assoc()): ?>
                         <tr>
-                            <td><strong>#<?php echo $counter++; ?></strong></td>
+                            <td><strong>#<?= $counter++ ?></strong></td>
                             <td>
-                                <a href="tickets/view.php?id=<?php echo $t['id']; ?>" class="text-decoration-none">
-                                    <?php echo htmlspecialchars($t['subject']); ?>
+                                <a href="tickets/view.php?id=<?= $t['id'] ?>" class="text-decoration-none">
+                                    <?= htmlspecialchars($t['subject']) ?>
                                 </a>
                             </td>
-                            <td><?php echo htmlspecialchars($t['requester_name']); ?></td>
                             <td>
-                                <span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?> fw-bold">
-                                    <?php echo ucfirst($t['priority']); ?>
+                                <span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
+                                    <?= ucfirst($t['priority']) ?>
                                 </span>
                             </td>
-                            <td><?php echo htmlspecialchars($t['team']); ?></td>
+                            <td><?= htmlspecialchars($t['team']) ?></td>
+                            <td><?= date("d M Y", strtotime($t['created_at'])) ?></td>
                             <td>
-                                <span class="badge rounded-pill <?php 
-                                    echo $t['status']=='completed' ? 'bg-success' : 
-                                        ($t['status']=='pending' ? 'bg-warning' : 'bg-primary'); 
-                                ?>">
-                                    <?php echo ucfirst($t['status']); ?>
-                                </span>
-                            </td>
-                            <td>
-                                <?php if ($t['assigned_to'] && $t['agent_name']): ?>
-                                    <span class="badge assigned-badge">
-                                        <?php echo htmlspecialchars($t['agent_name']); ?>
-                                    </span>
-                                <?php else: ?>
-                                    <span class="badge unassigned-badge">
-                                        Unassigned
-                                    </span>
-                                <?php endif; ?>
-                            </td>
-                            <td><?php echo date("d M Y", strtotime($t['created_at'])); ?></td>
-                            <td>
-                                <button type="button" class="btn btn-sm btn-outline-primary" 
-                                        data-bs-toggle="modal" 
-                                        data-bs-target="#modal<?php echo $t['id']; ?>">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ticketModal<?= $t['id'] ?>">
                                     View
                                 </button>
                             </td>
                         </tr>
 
-                      
-                        <div class="modal fade" id="modal<?php echo $t['id']; ?>" tabindex="-1">
+                        <div class="modal fade" id="ticketModal<?= $t['id'] ?>" tabindex="-1">
                             <div class="modal-dialog modal-lg">
                                 <div class="modal-content">
-                                    <div class="modal-header <?php echo $t['assigned_to'] ? 'bg-success' : 'bg-warning'; ?> text-white">
+                                    <div class="modal-header">
                                         <h5 class="modal-title">
-                                            Ticket #<?php echo $t['id']; ?> - <?php echo htmlspecialchars($t['subject']); ?>
+                                            <i class="bi bi-ticket-perforated"></i> Ticket #<?= $t['id'] ?> - <?= htmlspecialchars($t['subject']) ?>
                                         </h5>
-                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                     </div>
                                     <div class="modal-body">
-                                        <p><strong>Requester:</strong> <?php echo htmlspecialchars($t['requester_name']); ?></p>
-                                        <p><strong>Assigned To:</strong> 
-                                            <strong><?php echo $t['agent_name'] ? htmlspecialchars($t['agent_name']) : '<span class="text-danger">Unassigned</span>'; ?></strong>
-                                        </p>
-                                        <hr>
-                                        <p><strong>Description:</strong></p>
-                                        <div class="bg-light p-3 rounded">
-                                            <?php echo nl2br(htmlspecialchars($t['description'] ?? 'No description.')); ?>
-                                        </div>
-                                        <div class="mt-3 small text-muted">
-                                            Priority: <?php echo ucfirst($t['priority']); ?> | 
-                                            Team: <?php echo htmlspecialchars($t['team']); ?> | 
-                                            Created: <?php echo date("d M Y, h:i A", strtotime($t['created_at'])); ?>
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <h6><strong>Full Description</strong></h6>
+                                                <div class="bg-light p-4 rounded">
+                                                    <?= nl2br(htmlspecialchars($t['description'] ?: 'No description provided.')) ?>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="bg-white p-3 border rounded shadow-sm">
+                                                    <p class="mb-1"><strong>Status:</strong> 
+                                                        <span class="badge bg-secondary">Unassigned</span>
+                                                    </p>
+                                                    <p class="mb-1"><strong>Priority:</strong> 
+                                                        <span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
+                                                            <?= ucfirst($t['priority']) ?>
+                                                        </span>
+                                                    </p>
+                                                    <p class="mb-1"><strong>Team:</strong> <?= htmlspecialchars($t['team']) ?></p>
+                                                    <p class="mb-0"><strong>Created:</strong> <?= date("d M Y, h:i A", strtotime($t['created_at'])) ?></p>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="modal-footer">
-                                        <a href="tickets/view.php?id=<?php echo $t['id']; ?>" class="btn btn-primary">
-                                            <?php echo $t['assigned_to'] ? 'Open Ticket' : 'Take This Ticket'; ?>
-                                        </a>
+                                        <a href="alltickets.php" class="btn btn-primary">View All Tickets</a>
                                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                                     </div>
                                 </div>
@@ -200,21 +172,19 @@ $tickets = $stmt->get_result();
                     </tbody>
                 </table>
             </div>
-            <?php else: ?>
-            <div class="text-center py-5 text-muted">
-                <i class="bi bi-inbox fs-1"></i>
-                <h5>No tickets found</h5>
-            </div>
-            <?php endif; ?>
         </div>
     </div>
+    <?php else: ?>
+    <div class="text-center py-5">
+        <i class="bi bi-check2-all text-success fs-1"></i>
+        <h4 class="mt-3 text-success">All your tickets are assigned!</h4>
+        <p class="text-muted">Great job staying on top of things!</p>
+    </div>
+    <?php endif; ?>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
 
-<?php 
-$stmt->close();
-$conn->close();
-?>
+<?php $stmt->close(); $conn->close(); ?>

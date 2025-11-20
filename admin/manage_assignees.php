@@ -20,23 +20,37 @@ if ($result->num_rows == 0) {
 }
 $conn->query("UPDATE users SET department = NULL WHERE role != 'Assignee'");
 
-
 $success = $error = "";
-if ($_POST && isset($_POST['make_assignee'])) {
-    $user_id = (int)$_POST['user_id'];
-    $department = trim($_POST['department']);
+if ($_POST) {
+    if (isset($_POST['make_assignee'])) {
+        $user_id = (int)$_POST['user_id'];
+        $department = trim($_POST['department']);
 
-    if (in_array($department, ['Support', 'Technical', 'Billing', 'Sales'])) {
-        $stmt = $conn->prepare("UPDATE users SET role = 'Assignee', department = ? WHERE id = ? AND role = 'User'");
-        $stmt->bind_param("si", $department, $user_id);
-        if ($stmt->execute() && $stmt->affected_rows > 0) {
-            $success = "New Assignee added successfully in <strong>$department</strong> department!";
+        if (in_array($department, ['Support', 'Technical', 'Billing', 'Sales'])) {
+            $stmt = $conn->prepare("UPDATE users SET role = 'Assignee', department = ? WHERE id = ? AND role = 'User'");
+            $stmt->bind_param("si", $department, $user_id);
+            if ($stmt->execute() && $stmt->affected_rows > 0) {
+                $success = "New Assignee added successfully in <strong>$department</strong> department!";
+            } else {
+                $error = "User already an assignee or not found.";
+            }
+            $stmt->close();
         } else {
-            $error = "User already an assignee or not found.";
+            $error = "Invalid department.";
+        }
+    }
+
+    // Remove Assignee
+    if (isset($_POST['remove_assignee'])) {
+        $user_id = (int)$_POST['user_id'];
+        $stmt = $conn->prepare("UPDATE users SET role = 'User', department = NULL WHERE id = ? AND role = 'Assignee'");
+        $stmt->bind_param("i", $user_id);
+        if ($stmt->execute() && $stmt->affected_rows > 0) {
+            $success = "Assignee removed successfully. User is now a regular User.";
+        } else {
+            $error = "Failed to remove assignee.";
         }
         $stmt->close();
-    } else {
-        $error = "Invalid department.";
     }
 }
 
@@ -98,7 +112,6 @@ $adminEmail = $_SESSION['email'];
     <a href="<?= BASE_PATH ?>settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
     <a href="<?= BASE_PATH ?>activity_log.php"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
     <a href="<?= BASE_PATH ?>admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
-    <a href="<?= BASE_PATH ?>admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
     <a href="<?= BASE_PATH ?>../logout.php" class="text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</a>
 </div>
 
@@ -155,6 +168,7 @@ $adminEmail = $_SESSION['email'];
                             <th>Department</th>
                             <th>Joined</th>
                             <th>Active Tickets</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -166,6 +180,11 @@ $adminEmail = $_SESSION['email'];
                             <td><span class="badge bg-primary"><?= $a['department'] ?: 'Not Set' ?></span></td>
                             <td><?= date("d M Y", strtotime($a['created_at'])) ?></td>
                             <td><span class="badge bg-info"><?= $a['assigned_tickets'] ?></span></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger remove-assignee-btn" data-id="<?= $a['id'] ?>" data-name="<?= htmlspecialchars($a['first_name'] . ' ' . $a['last_name']) ?>">
+                                    <i class="bi bi-person-dash"></i> Remove
+                                </button>
+                            </td>
                         </tr>
                         <?php endwhile; ?>
                     </tbody>
@@ -237,9 +256,31 @@ $adminEmail = $_SESSION['email'];
     </div>
 </div>
 
+<div class="modal fade" id="removeAssigneeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle"></i> Remove Assignee</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to remove <strong><span id="removeName"></span></strong> from assignees?</p>
+                <p class="text-muted">They will become a regular user and lose access to agent panel.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" style="display:inline;">
+                    <input type="hidden" name="user_id" id="removeUserId">
+                    <button type="submit" name="remove_assignee" class="btn btn-danger">Yes, Remove</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-// Enable button only when department is selected
+// Add Assignee
 document.querySelectorAll('.dept-select').forEach(select => {
     select.addEventListener('change', function() {
         const btn = this.closest('tr').querySelector('.assign-btn');
@@ -248,7 +289,6 @@ document.querySelectorAll('.dept-select').forEach(select => {
     });
 });
 
-// Handle assignment
 document.querySelectorAll('.assign-btn').forEach(btn => {
     btn.addEventListener('click', function() {
         const userId = this.dataset.userId;
@@ -259,8 +299,20 @@ document.querySelectorAll('.assign-btn').forEach(btn => {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: 'make_assignee=1&user_id=' + userId + '&department=' + encodeURIComponent(department)
         })
-        .then(r => r.text())
         .then(() => location.reload());
+    });
+});
+
+// Remove Assignee
+document.querySelectorAll('.remove-assignee-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const userId = this.dataset.id;
+        const userName = this.dataset.name;
+
+        document.getElementById('removeName').textContent = userName;
+        document.getElementById('removeUserId').value = userId;
+
+        new bootstrap.Modal('#removeAssigneeModal').show();
     });
 });
 </script>

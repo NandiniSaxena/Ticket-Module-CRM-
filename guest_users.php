@@ -49,8 +49,7 @@ $total = $result->num_rows;
 <div class="sidebar">
     <h4>Users</h4>
     <a href="crm.php">Home</a>
-    <a href="tickets.php">Tickets</a>
-    <a href="users.php" class="active">Users</a>
+    <a href="guest_users.php" class="active">Users</a>
     <a href="login.php">Login</a>
     <a href="register.php">Register</a>
 </div>

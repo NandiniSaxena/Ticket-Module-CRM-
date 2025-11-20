@@ -2,7 +2,6 @@
 session_start();
 require "../config.php";
 
-// BASE PATH
 $base_path = '/';
 if (dirname($_SERVER['SCRIPT_NAME']) !== '/') {
     $base_path = rtrim(dirname($_SERVER['SCRIPT_NAME']), '\\/') . '/';
@@ -15,26 +14,80 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
     exit();
 }
 
+$success = $error = "";
+
 // Handle Add New User
-$add_success = $add_error = "";
 if ($_POST && isset($_POST['add_user'])) {
     $first = trim($_POST['first_name']);
     $last = trim($_POST['last_name']);
     $email = trim($_POST['email']);
-    $pass = $_POST['password'] ?: bin2hex(random_bytes(6)); // auto generate if empty
+    $pass = $_POST['password'] ?: bin2hex(random_bytes(8));
 
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $add_error = "Invalid email address.";
+        $error = "Invalid email address.";
     } elseif (strlen($pass) < 6) {
-        $add_error = "Password must be at least 6 characters.";
+        $error = "Password must be at least 6 characters.";
     } else {
         $hashed = password_hash($pass, PASSWORD_DEFAULT);
         $stmt = $conn->prepare("INSERT INTO users (first_name, last_name, email, password, role, created_at) VALUES (?, ?, ?, ?, 'User', NOW())");
         $stmt->bind_param("ssss", $first, $last, $email, $hashed);
         if ($stmt->execute()) {
-            $add_success = "User <strong>$first $last</strong> added successfully!<br>Email: <strong>$email</strong><br>Password: <strong>$pass</strong> (save it!)";
+            $success = "User <strong>$first $last</strong> added!<br>Email: <strong>$email</strong><br>Password: <strong>$pass</strong>";
         } else {
-            $add_error = "Email already exists or error occurred.";
+            $error = "Email already exists.";
+        }
+        $stmt->close();
+    }
+}
+
+// Handle Edit User
+if ($_POST && isset($_POST['edit_user'])) {
+    $user_id = (int)$_POST['user_id'];
+    $first = trim($_POST['first_name']);
+    $last = trim($_POST['last_name']);
+    $email = trim($_POST['email']);
+
+    $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ? WHERE id = ?");
+    $stmt->bind_param("sssi", $first, $last, $email, $user_id);
+    if ($stmt->execute()) {
+        $success = "User updated successfully!";
+    } else {
+        $error = "Failed to update user.";
+    }
+    $stmt->close();
+}
+
+// Handle Change Password
+if ($_POST && isset($_POST['change_password'])) {
+    $user_id = (int)$_POST['user_id'];
+    $new_pass = $_POST['new_password'];
+    if (strlen($new_pass) < 6) {
+        $error = "Password too short.";
+    } else {
+        $hashed = password_hash($new_pass, PASSWORD_DEFAULT);
+        $stmt = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+        $stmt->bind_param("si", $hashed, $user_id);
+        if ($stmt->execute()) {
+            $success = "Password changed successfully!";
+        } else {
+            $error = "Failed to change password.";
+        }
+        $stmt->close();
+    }
+}
+
+// Handle Delete User
+if ($_POST && isset($_POST['delete_user'])) {
+    $user_id = (int)$_POST['user_id'];
+    if ($user_id == $_SESSION['user_id']) {
+        $error = "You cannot delete yourself!";
+    } else {
+        $stmt = $conn->prepare("DELETE FROM users WHERE id = ? AND role = 'User'");
+        $stmt->bind_param("i", $user_id);
+        if ($stmt->execute() && $stmt->affected_rows > 0) {
+            $success = "User deleted successfully.";
+        } else {
+            $error = "Cannot delete admin or user not found.";
         }
         $stmt->close();
     }
@@ -73,7 +126,6 @@ $adminEmail = $_SESSION['email'];
         .sidebar .section-title { color: #888; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; padding: 15px 25px 5px; font-weight: bold; }
         .topbar { height: 60px; background: #fff; margin-left: 250px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 250px); z-index: 999; }
         .content { margin-left: 260px; padding: 90px 30px 30px; }
-        .dropdown-toggle::after { display: none; }
     </style>
 </head>
 <body>
@@ -81,15 +133,12 @@ $adminEmail = $_SESSION['email'];
 <div class="sidebar">
     <h4><i class="bi bi-shield-lock"></i> Admin Panel</h4>
     <a href="<?= BASE_PATH ?>admin_dashboard.php"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
-
     <div class="section-title">Ticket Management</div>
     <a href="<?= BASE_PATH ?>admin_all_tickets.php"><i class="bi bi-ticket-detailed me-2"></i> All Tickets</a>
     <a href="<?= BASE_PATH ?>assign_tickets.php"><i class="bi bi-person-check me-2"></i> Assign Tickets</a>
-
     <div class="section-title">User Management</div>
     <a href="<?= BASE_PATH ?>manage_users.php" class="active"><i class="bi bi-people me-2"></i> All Users</a>
     <a href="<?= BASE_PATH ?>manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
-
     <div class="section-title">System</div>
     <a href="<?= BASE_PATH ?>settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
     <a href="<?= BASE_PATH ?>activity_log.php"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
@@ -102,17 +151,12 @@ $adminEmail = $_SESSION['email'];
     <div class="d-flex align-items-center">
         <span class="fw-bold me-3 text-primary"><?= htmlspecialchars($adminName) ?> (Admin)</span>
         <div class="dropdown">
-            <button class="btn btn-link text-dark p-0 border-0" data-bs-toggle="dropdown">
-                <i class="bi bi-person-circle fs-3"></i>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                <li class="dropdown-header text-center">
-                    <div class="fw-bold"><?= htmlspecialchars($adminName) ?></div>
-                    <small class="text-muted"><?= htmlspecialchars($adminEmail) ?></small>
-                </li>
+            <button class="btn btn-link text-dark" data-bs-toggle="dropdown"><i class="bi bi-person-circle fs-3"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li class="dropdown-header text-center fw-bold"><?= htmlspecialchars($adminName) ?></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="<?= BASE_PATH ?>admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a></li>
-                <li><a class="dropdown-item text-danger" href="<?= BASE_PATH ?>../logout.php"><i class="bi bi-box-arrow-right me-2"></i> Logout</a></li>
+                <li><a class="dropdown-item" href="<?= BASE_PATH ?>admin_profile.php"><i class="bi bi-person"></i> Profile</a></li>
+                <li><a class="dropdown-item text-danger" href="<?= BASE_PATH ?>../logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
             </ul>
         </div>
     </div>
@@ -126,14 +170,14 @@ $adminEmail = $_SESSION['email'];
         </button>
     </div>
 
-    <?php if ($add_success): ?>
+    <?php if ($success): ?>
         <div class="alert alert-success alert-dismissible fade show">
-            <?= $add_success ?> <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <?= $success ?> <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
-    <?php if ($add_error): ?>
+    <?php if ($error): ?>
         <div class="alert alert-danger alert-dismissible fade show">
-            <?= $add_error ?> <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <?= $error ?> <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
 
@@ -167,14 +211,91 @@ $adminEmail = $_SESSION['email'];
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow">
                                         <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#editModal<?= $user['id'] ?>"><i class="bi bi-pencil me-2"></i>Edit</a></li>
-                                        <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#passModal<?= $user['id'] ?>"><i class="bi bi-key me-2"></i>Password</a></li>
+                                        <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#passModal<?= $user['id'] ?>"><i class="bi bi-key me-2"></i>Change Password</a></li>
                                         <li><hr class="dropdown-divider"></li>
                                         <li><a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal<?= $user['id'] ?>"><i class="bi bi-trash me-2"></i>Delete</a></li>
                                     </ul>
                                 </div>
                             </td>
                         </tr>
-                        
+
+                        <!-- Edit Modal -->
+                        <div class="modal fade" id="editModal<?= $user['id'] ?>" tabindex="-1">
+                            <div class="modal-dialog">
+                                <form method="POST">
+                                    <div class="modal-content">
+                                        <div class="modal-header bg-primary text-white">
+                                            <h5 class="modal-title"><i class="bi bi-pencil"></i> Edit User</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
+                                            <div class="mb-3">
+                                                <label>First Name</label>
+                                                <input type="text" name="first_name" class="form-control" value="<?= htmlspecialchars($user['first_name']) ?>" required>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label>Last Name</label>
+                                                <input type="text" name="last_name" class="form-control" value="<?= htmlspecialchars($user['last_name']) ?>" required>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label>Email</label>
+                                                <input type="email" name="email" class="form-control" value="<?= htmlspecialchars($user['email']) ?>" required>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="submit" name="edit_user" class="btn btn-primary">Save Changes</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Change Password Modal -->
+                        <div class="modal fade" id="passModal<?= $user['id'] ?>" tabindex="-1">
+                            <div class="modal-dialog">
+                                <form method="POST">
+                                    <div class="modal-content">
+                                        <div class="modal-header bg-warning text-dark">
+                                            <h5 class="modal-title"><i class="bi bi-key"></i> Change Password</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
+                                            <div class="mb-3">
+                                                <label>New Password</label>
+                                                <input type="password" name="new_password" class="form-control" required minlength="6">
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="submit" name="change_password" class="btn btn-warning">Update Password</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Delete Modal -->
+                        <div class="modal fade" id="deleteModal<?= $user['id'] ?>" tabindex="-1">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <div class="modal-header bg-danger text-white">
+                                        <h5 class="modal-title"><i class="bi bi-trash"></i> Delete User</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p>Delete <strong><?= htmlspecialchars($user['first_name'].' '.$user['last_name']) ?></strong> permanently?</p>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        <form method="POST" class="d-inline">
+                                            <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
+                                            <button type="submit" name="delete_user" class="btn btn-danger">Delete</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <?php endwhile; ?>
                     </tbody>
                 </table>
@@ -189,6 +310,7 @@ $adminEmail = $_SESSION['email'];
     </div>
 </div>
 
+<!-- Add User Modal  -->
 <div class="modal fade" id="addUserModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST">
@@ -212,7 +334,7 @@ $adminEmail = $_SESSION['email'];
                             <input type="email" name="email" class="form-control" required>
                         </div>
                         <div class="col-12">
-                            <label>Password <small class="text-muted">(leave blank to auto-generate)</small></label>
+                            <label>Password <small class="text-muted">(leave blank for auto-generated)</small></label>
                             <input type="text" name="password" class="form-control" placeholder="Leave empty for random password">
                         </div>
                     </div>
