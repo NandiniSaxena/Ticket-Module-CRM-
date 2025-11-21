@@ -134,7 +134,7 @@ $tickets = $stmt->get_result();
                 <table class="table table-hover mb-0 align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th>#ID</th>
+                            <th>S.No</th>
                             <th>Subject</th>
                             <th>Requester</th>
                             <th>Priority</th>
@@ -143,9 +143,11 @@ $tickets = $stmt->get_result();
                         </tr>
                     </thead>
                     <tbody>
-                        <?php while ($t = $tickets->fetch_assoc()): ?>
+                        <?php 
+                        $serial = 1;
+                        while ($t = $tickets->fetch_assoc()): ?>
                         <tr>
-                            <td>#<?= $t['id'] ?></td>
+                            <td><?= $serial++ ?></td>
                             <td><?= htmlspecialchars($t['subject']) ?></td>
                             <td><?= htmlspecialchars($t['first_name'].' '.$t['last_name']) ?></td>
                             <td><span class="badge bg-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'secondary') ?>"><?= ucfirst($t['priority']) ?></span></td>

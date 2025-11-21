@@ -16,11 +16,34 @@
 
         body {
             background: #ffffff;
+            background-image: url('background.jpeg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            opacity: 1;
         }
+
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('background.jpeg');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.18; 
+            z-index: -1;
+        }
+
+        /* Navigation */
         .nav {
             width: 90%;
             height: 80px;
-            background-color: rgba(26, 24, 24, 0.616);
+            background: white;
+            backdrop-filter: blur(8px);
             border-radius: 45px;
             position: fixed;
             top: 15px;
@@ -29,9 +52,14 @@
             align-items: center;
             justify-content: space-between;
             padding: 0 40px;
-            color: white;
+            color: black;
             z-index: 1000;
+            transition: 0.3s ease;
         }
+
+        /* .nav:hover {
+            background: rgba(15, 70, 85, 0.9);
+        } */
 
         .logo {
             height: 60px;
@@ -40,7 +68,7 @@
         }
 
         .logo-text {
-            font-size: 24px;
+            font-size: 26px;
             font-weight: 900;
             margin-left: 10px;
         }
@@ -48,7 +76,7 @@
         .logo-section {
             display: flex;
             align-items: center;
-            color: white;
+            color: black;
             text-decoration: none;
         }
 
@@ -58,129 +86,150 @@
         }
 
         .menu a {
-            color: white;
+            color: black;
             text-decoration: none;
             font-size: 18px;
             font-weight: bold;
+            transition: 0.3s ease;
         }
 
         .menu a:hover {
-            color: brown;
+            color: #df343dff;
         }
 
         .nav-btn {
-            background: darkcyan;
+            background: #0d8b94;
             color: white;
             padding: 14px 30px;
             border-radius: 45px;
             font-size: 20px;
             font-weight: bold;
             text-decoration: none;
+            transition: 0.3s ease;
         }
 
         .nav-btn:hover {
             background: white;
-            color: black;
+            color: #0d8b94;
         }
+
         .hero {
             width: 100%;
-            padding-top: 150px;
+            padding-top: 160px;
             text-align: center;
-            padding-bottom: 50px;
+            padding-bottom: 80px;
         }
 
         .hero h1 {
-            font-size: 55px;
+            font-size: 60px;
             font-weight: 900;
-            color: #111;
+            color: white;
+            animation: fadeInDown 1s ease;
         }
 
         .hero p {
             font-size: 22px;
-            margin-top: 10px;
-            color: #333;
+            margin-top: 15px;
+            color: white;
+            animation: fadeInUp 1.2s ease;
         }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px);} to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px);} to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Features */
         .features {
-            padding: 50px 5%;
-            background: white;
+            padding: 80px 5%;
         }
 
         .section-title {
             text-align: center;
-            font-size: 42px;
+            font-size: 44px;
             font-weight: 900;
             margin-bottom: 40px;
-            color: #111;
+            color: white;
         }
 
         .feature-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 25px;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 30px;
         }
 
         .feature-box {
-            background: #f3f6f8;
-            padding: 25px;
-            border-radius: 18px;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
             font-size: 18px;
-            border: 1px solid #e1e4e7;
+            border: 1px solid #dce6e8;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            transition: 0.3s ease;
+        }
+
+        .feature-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.12);
         }
 
         .feature-box h3 {
-            font-size: 22px;
-            margin-bottom: 8px;
+            font-size: 24px;
+            margin-bottom: 10px;
+            color: #0f5f68;
         }
 
+        /* Buttons */
         .buttons {
             text-align: center;
-            margin-top: 40px;
+            margin-top: 50px;
         }
 
         .btn {
-            padding: 15px 35px;
+            padding: 16px 38px;
             font-size: 20px;
             border-radius: 50px;
             text-decoration: none;
             margin: 0 15px;
             font-weight: 700;
+            transition: 0.3s ease;
         }
 
         .btn-register {
-            background: darkcyan;
+            background: #0d8b94;
             color: white;
         }
 
         .btn-register:hover {
-            background: black;
+            background: #094e53;
         }
 
         .btn-login {
-            background: #222;
+            background: #111;
             color: white;
         }
 
         .btn-login:hover {
-            background: darkcyan;
+            background: #0d8b94;
         }
 
+        /* Footer */
         .footer {
-            background: #222;
+            background: #0d4d56;
             color: white;
-            padding: 40px;
+            padding: 50px;
             text-align: center;
-            margin-top: 40px;
+            margin-top: 60px;
+            border-radius: 0;
         }
 
         @media (max-width: 768px) {
             .menu { display: none; }
             .nav-btn { display: none; }
 
-            .feature-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .hero h1 { font-size: 40px; }
+            .hero h1 { font-size: 42px; }
             .hero p { font-size: 18px; }
         }
     </style>
@@ -253,3 +302,4 @@
 
 </body>
 </html>
+

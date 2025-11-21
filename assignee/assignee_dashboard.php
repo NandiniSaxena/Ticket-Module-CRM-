@@ -1,9 +1,15 @@
 <?php
 session_start();
+
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+
 require "../config.php";
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Assignee') {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit();
 }
 
@@ -153,7 +159,7 @@ $recent_tickets = $stmt->get_result();
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
                     <tr>
-                        <th>#</th>
+                        <th>S.No</th>
                         <th>Ticket</th>
                         <th>Requester</th>
                         <th>Priority</th>
@@ -173,7 +179,7 @@ $recent_tickets = $stmt->get_result();
                         };
                     ?>
                     <tr>
-                        <td><strong>#<?= sprintf("%03d", $i++) ?></strong></td>
+                        <td><strong><?= sprintf("%03d", $i++) ?></strong></td>
                         <td><?= htmlspecialchars($t['subject']) ?></td>
                         <td><?= htmlspecialchars($t['first_name'] . ' ' . $t['last_name']) ?></td>
                         <td><span class="badge bg-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'secondary') ?>"><?= ucfirst($t['priority']) ?></span></td>

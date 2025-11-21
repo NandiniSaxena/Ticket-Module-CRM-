@@ -111,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php if (isset($success)): ?>
                 <div class="alert alert-success text-center fs-5">
                     <?php echo $success; ?><br>
-                    <a href="tickets">" class="btn btn-success mt-3">View Ticket</a>
+                    <a href="alltickets.php" class="btn btn-success mt-3">View Ticket</a>
                     <a href="dashboard.php" class="btn btn-outline-primary mt-3">Back to Dashboard</a>
                 </div>
             <?php elseif (isset($error)): ?>

@@ -2,7 +2,6 @@
 session_start();
 require "../config.php";
 
-// SECURITY: Only Admin can access ===
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
     header("Location: login.php");
     exit();
@@ -56,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="section-title">User Management</div>
     <a href="manage_users.php"><i class="bi bi-people me-2"></i> All Users</a>
     <a href="manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
+    <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
 
     <div class="section-title">System</div>
     <a href="settings.php" class="active"><i class="bi bi-gear me-2"></i> Settings</a>

@@ -56,6 +56,8 @@
     </div>
 
     <div class="right">
+
+
         <h2>Sign Up</h2>
 
         <form method="POST" action="register_process.php">

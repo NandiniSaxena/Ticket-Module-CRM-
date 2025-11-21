@@ -129,6 +129,7 @@ usort($activities, function($a, $b) {
     <div class="section-title">User Management</div>
     <a href="manage_users.php"><i class="bi bi-people me-2"></i> All Users</a>
     <a href="manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
+    <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
 
     <div class="section-title">System</div>
     <a href="settings.php"><i class="bi bi-gear me-2"></i> Settings</a>

@@ -156,7 +156,7 @@ $result = $stmt->get_result();
                 <table class="table table-hover mb-0 align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th>#</th>
+                            <th>S.No</th>
                             <th>Subject</th>
                             <th>Priority</th>
                             <th>Team</th>
@@ -171,7 +171,7 @@ $result = $stmt->get_result();
                         while ($row = $result->fetch_assoc()): 
                         ?>
                         <tr>
-                            <td><strong>#<?= $serial++ ?></strong></td>
+                            <td><strong><?= $serial++ ?></strong></td>
                             <td>
                                 <a href="#" class="text-decoration-none text-dark" data-bs-toggle="modal" data-bs-target="#viewModal<?= $row['id'] ?>">
                                     <?= htmlspecialchars($row['subject']) ?>

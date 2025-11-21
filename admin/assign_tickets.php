@@ -117,6 +117,7 @@ $unassigned_tickets = $stmt2->get_result();
     <div class="section-title">User Management</div>
     <a href="manage_users.php"><i class="bi bi-people me-2"></i> All Users</a>
     <a href="manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
+    <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
     <div class="section-title">System</div>
     <a href="settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
     <a href="activity_log.php"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
@@ -176,7 +177,7 @@ $unassigned_tickets = $stmt2->get_result();
                              draggable="true" data-ticket-id="<?= $t['id'] ?>" data-ticket-team="<?= htmlspecialchars($t['team']) ?>">
                             <div class="ticket-number"><?= $counter++ ?></div>
                             <div style="padding-left: 40px;">
-                                <strong>#<?= $t['id'] ?> - <?= htmlspecialchars($t['subject']) ?></strong><br>
+                                <strong><?= htmlspecialchars($t['subject']) ?></strong><br>
                                 <small class="text-muted">
                                     By <?= htmlspecialchars($t['req_first'].' '.$t['req_last']) ?> 
                                     · Team: <strong><?= htmlspecialchars($t['team']) ?></strong>
@@ -228,7 +229,7 @@ $unassigned_tickets = $stmt2->get_result();
 </div>
 
 <script>
-// Drag & Drop + Click Assignment with Department Check
+
 let draggedTicket = null;
 
 document.querySelectorAll('.ticket-card').forEach(card => {
@@ -257,7 +258,7 @@ document.querySelectorAll('.assignee-box').forEach(box => {
             assignTicket(draggedTicket.dataset.ticketId, box.dataset.assigneeId, box);
         }
     });
-    // Click to assign
+    
     box.addEventListener('click', () => {
         if (draggedTicket) {
             assignTicket(draggedTicket.dataset.ticketId, box.dataset.assigneeId, box);

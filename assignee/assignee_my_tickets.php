@@ -9,7 +9,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Assignee') {
 $assignee_id = $_SESSION['user_id'];
 $assigneeName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 
-// 
+// AJAX: Update Status + Return Counts 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     header('Content-Type: application/json');
 
@@ -22,11 +22,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmt->bind_param("sii", $new_status, $ticket_id, $assignee_id);
             $success = $stmt->execute();
 
-            $total = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND deleted_at IS NULL")->fetch_row()[0];
-            $inprog = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'inprogress' AND deleted_at IS NULL")->fetch_row()[0];
-            $pend = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'pending' AND deleted_at IS NULL")->fetch_row()[0];
-            $hold = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'onhold' AND deleted_at IS NULL")->fetch_row()[0];
-            $comp = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'completed' AND deleted_at IS NULL")->fetch_row()[0];
+            $total   = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND deleted_at IS NULL")->fetch_row()[0];
+            $inprog  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'inprogress' AND deleted_at IS NULL")->fetch_row()[0];
+            $pend    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'pending' AND deleted_at IS NULL")->fetch_row()[0];
+            $hold    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'onhold' AND deleted_at IS NULL")->fetch_row()[0];
+            $comp    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'completed' AND deleted_at IS NULL")->fetch_row()[0];
 
             echo json_encode([
                 'success' => $success,
@@ -60,12 +60,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
+// Stats
 $total_my_tickets   = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND deleted_at IS NULL")->fetch_row()[0];
 $inprogress_tickets = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'inprogress' AND deleted_at IS NULL")->fetch_row()[0];
 $pending_tickets    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'pending' AND deleted_at IS NULL")->fetch_row()[0];
 $onhold_tickets     = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'onhold' AND deleted_at IS NULL")->fetch_row()[0];
 $completed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'completed' AND deleted_at IS NULL")->fetch_row()[0];
 
+// All tickets
 $stmt = $conn->prepare("
     SELECT t.*, u.first_name, u.last_name 
     FROM tickets t
@@ -93,7 +95,8 @@ $tickets = $stmt->get_result();
         .sidebar a:hover, .sidebar a.active { background: #2d3238; color: white; border-left-color: #28a745; }
         .topbar { height: 60px; background: #fff; margin-left: 250px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 250px); z-index: 999; }
         .content { margin-left: 260px; padding: 90px 30px 30px; }
-        .modal-header { background: #0d6efd; color: white; }
+        .modal-header { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .status-badge { min-width: 100px; }
     </style>
 </head>
 <body>
@@ -134,24 +137,29 @@ $tickets = $stmt->get_result();
                 <table class="table table-hover mb-0 align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th>#ID</th>
+                            <th>S.No</th>
                             <th>Subject</th>
                             <th>Requester</th>
                             <th>Priority</th>
                             <th>Status</th>
-                            <th>Created</th>
+                            <th>Quick Update</th>
                             <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php while ($t = $tickets->fetch_assoc()): 
-                            $status_color = $t['status'] == 'completed' ? 'bg-success' : 
-                                          ($t['status'] == 'onhold' ? 'bg-secondary' : 
-                                          ($t['status'] == 'pending' ? 'bg-warning text-dark' : 'bg-primary'));
+                        <?php 
+                        $serial = 1; 
+                        while ($t = $tickets->fetch_assoc()): 
+                            $status_color = match($t['status']) {
+                                'completed' => 'bg-success',
+                                'onhold' => 'bg-secondary',
+                                'pending' => 'bg-warning text-dark',
+                                default => 'bg-primary'
+                            };
                             $status_text = ucwords(str_replace('inprogress', 'In Progress', $t['status']));
                         ?>
                         <tr>
-                            <td>#<?= $t['id'] ?></td>
+                            <td><strong><?= $serial++ ?></strong></td>
                             <td><?= htmlspecialchars($t['subject']) ?></td>
                             <td><?= htmlspecialchars($t['first_name'].' '.$t['last_name']) ?></td>
                             <td><span class="badge bg-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'secondary') ?>"><?= ucfirst($t['priority']) ?></span></td>
@@ -160,10 +168,18 @@ $tickets = $stmt->get_result();
                                     <?= $status_text ?>
                                 </span>
                             </td>
-                            <td><?= date("d M Y", strtotime($t['created_at'])) ?></td>
+                            <td>
+                                <select class="form-select form-select-sm status-changer" data-id="<?= $t['id'] ?>">
+                                    <option value="">Change...</option>
+                                    <option value="pending" <?= $t['status']=='pending'?'selected':'' ?>>Pending</option>
+                                    <option value="inprogress" <?= $t['status']=='inprogress'?'selected':'' ?>>In Progress</option>
+                                    <option value="onhold" <?= $t['status']=='onhold'?'selected':'' ?>>On Hold</option>
+                                    <option value="completed" <?= $t['status']=='completed'?'selected':'' ?>>Completed</option>
+                                </select>
+                            </td>
                             <td>
                                 <button class="btn btn-sm btn-success view-ticket" data-id="<?= $t['id'] ?>">
-                                     Open
+                                    Open
                                 </button>
                             </td>
                         </tr>
@@ -177,7 +193,6 @@ $tickets = $stmt->get_result();
         </div>
     </div>
 </div>
-
 
 <div class="modal fade" id="ticketModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
@@ -212,9 +227,50 @@ $tickets = $stmt->get_result();
 <script>
 const modal = new bootstrap.Modal('#ticketModal');
 
-// Instant Status Update
-document.querySelectorAll('.status-changer')?.forEach(sel => { /* if you add quick update dropdown later */ });
+document.querySelectorAll('.status-changer').forEach(sel => {
+    sel.addEventListener('change', function() {
+        const ticketId = this.dataset.id;
+        const newStatus = this.value;
+        if (!newStatus) return;
 
+        const badge = document.querySelector(`.status-badge[data-ticket-id="${ticketId}"]`);
+        if (!badge) return;
+
+        fetch('', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `action=update_status&ticket_id=${ticketId}&new_status=${newStatus}`
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const textMap = { pending: 'Pending', inprogress: 'In Progress', onhold: 'On Hold', completed: 'Completed' };
+                const colorMap = {
+                    pending: 'bg-warning text-dark',
+                    inprogress: 'bg-primary',
+                    onhold: 'bg-secondary',
+                    completed: 'bg-success'
+                };
+
+                badge.className = 'badge';
+                badge.classList.add(...colorMap[newStatus].split(' '));
+                badge.textContent = textMap[newStatus];
+
+                document.getElementById('count-total').textContent = data.counts.total;
+                document.getElementById('count-inprogress').textContent = data.counts.inprogress;
+                document.getElementById('count-pending').textContent = data.counts.pending;
+                document.getElementById('count-onhold').textContent = data.counts.onhold;
+                document.getElementById('count-completed').textContent = data.counts.completed;
+
+                this.value = '';
+                this.closest('tr').style.backgroundColor = '#d4edda';
+                setTimeout(() => this.closest('tr').style.backgroundColor = '', 800);
+            }
+        });
+    });
+});
+
+// View Ticket 
 document.querySelectorAll('.view-ticket').forEach(btn => {
     btn.addEventListener('click', function() {
         const id = this.dataset.id;
@@ -246,7 +302,7 @@ document.querySelectorAll('.view-ticket').forEach(btn => {
                 statusBadge.className = 'badge ' + statusColor;
 
                 document.getElementById('modalDescription').innerHTML = data.description ? 
-                    data.description.replace(/\n/g, '<br>') : '<em class="text-muted">No description.</em>';
+                    data.description.replace(/\n/g, '<br>') : '<em class="text-muted">No description provided.</em>';
 
                 modal.show();
             }

@@ -97,7 +97,7 @@ $tickets = $stmt->get_result();
                 <table class="table table-hover mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>ID</th>
+                            <th>S.No</th>
                             <th>Subject</th>
                             <th>Priority</th>
                             <th>Team</th>
@@ -108,9 +108,9 @@ $tickets = $stmt->get_result();
                     <tbody>
                         <?php $counter = 1; while ($t = $tickets->fetch_assoc()): ?>
                         <tr>
-                            <td><strong>#<?= $counter++ ?></strong></td>
+                            <td><strong><?= $counter++ ?></strong></td>
                             <td>
-                                <a href="tickets/view.php?id=<?= $t['id'] ?>" class="text-decoration-none">
+                                <a class="text-decoration-none">
                                     <?= htmlspecialchars($t['subject']) ?>
                                 </a>
                             </td>

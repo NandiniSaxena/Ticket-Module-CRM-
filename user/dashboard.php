@@ -1,9 +1,15 @@
 <?php
 session_start();
+
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+
 require "../config.php";
 
 if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit();
 }
 
@@ -13,7 +19,7 @@ $email    = $_SESSION['email'] ?? "user@example.com";
 $user_id  = $_SESSION['user_id'];
 
 $total_tickets   = $conn->query("SELECT COUNT(*) FROM tickets WHERE requester_id = $user_id AND deleted_at IS NULL")->fetch_row()[0];
-$open_tickets    = $conn->query("SELECT COUNT(*) FROM tickets WHERE requester_id = $user_id AND status IN ('open','pending','inprogress') AND deleted_at IS NULL")->fetch_row()[0];
+$open_tickets    = $conn->query("SELECT COUNT(*) FROM tickets WHERE requester_id = $user_id AND status IN ('inprogress','pending','onhold') AND deleted_at IS NULL")->fetch_row()[0];
 $closed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE requester_id = $user_id AND status = 'completed' AND deleted_at IS NULL")->fetch_row()[0];
 $pending_tickets = $conn->query("SELECT COUNT(*) FROM tickets WHERE requester_id = $user_id AND status = 'pending' AND deleted_at IS NULL")->fetch_row()[0];
 
@@ -63,6 +69,7 @@ $recent_tickets = $stmt->get_result();
         .stat-card:hover { transform: translateY(-5px); }
         .stat-number { font-size: 2.5rem; font-weight: bold; }
         .stat-label { color: #666; font-size: 0.9rem; margin-top: 8px; }
+        .profile-btn { background: none; border: none; padding: 0; }
     </style>
 </head>
 <body>
@@ -81,7 +88,7 @@ $recent_tickets = $stmt->get_result();
     <div><strong>Dashboard / Overview</strong></div>
     <div class="d-flex align-items-center">
         <span class="fw-bold me-3"><?php echo htmlspecialchars($fullName); ?></span>
-        <div class="profile-dropdown">
+        <div class="dropdown">
             <button class="profile-btn" data-bs-toggle="dropdown">
                 <i class="bi bi-person-circle fs-3"></i>
             </button>
@@ -137,7 +144,7 @@ $recent_tickets = $stmt->get_result();
                 <table class="table table-hover mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>ID</th>
+                            <th>S.No</th>
                             <th>Subject</th>
                             <th>Status</th>
                             <th>Priority</th>
@@ -150,20 +157,23 @@ $recent_tickets = $stmt->get_result();
                         <?php 
                         $counter = 1;
                         while ($t = $recent_tickets->fetch_assoc()): 
+                           
+                            $status_display = $t['status'] == 'inprogress' ? 'In Progress' : 
+                                            ($t['status'] == 'onhold' ? 'On Hold' : ucfirst($t['status']));
+                            $status_badge = $t['status'] == 'completed' ? 'bg-success' : 
+                                          ($t['status'] == 'onhold' ? 'bg-secondary' : 
+                                          ($t['status'] == 'pending' ? 'bg-warning text-dark' : 'bg-primary'));
                         ?>
                         <tr>
-                            <td><strong>#<?php echo $counter++; ?></strong></td>
+                            <td><strong><?php echo $counter++; ?></strong></td>
                             <td>
-                                <a href="tickets/view.php?id=<?php echo $t['id']; ?>" class="text-decoration-none">
+                                <a href="#"class="text-decoration-none">
                                     <?php echo htmlspecialchars($t['subject']); ?>
                                 </a>
                             </td>
                             <td>
-                                <span class="badge rounded-pill <?php 
-                                    echo $t['status']=='completed' ? 'bg-success' : 
-                                        ($t['status']=='pending' ? 'bg-warning' : 'bg-primary'); 
-                                ?>">
-                                    <?php echo ucfirst($t['status']); ?>
+                                <span class="badge rounded-pill <?= $status_badge ?>">
+                                    <?= $status_display ?>
                                 </span>
                             </td>
                             <td>
@@ -171,7 +181,7 @@ $recent_tickets = $stmt->get_result();
                                     <?php echo ucfirst($t['priority']); ?>
                                 </span>
                             </td>
-                            <td><?php echo htmlspecialchars($t['team']); ?></td>
+                            <td><?php echo htmlspecialchars($t['team'] ?: 'Not Set'); ?></td>
                             <td><?php echo date("d M Y", strtotime($t['created_at'])); ?></td>
                             <td>
                                 <button type="button" class="btn btn-sm btn-outline-primary" 
@@ -202,19 +212,23 @@ $recent_tickets = $stmt->get_result();
                                             <div class="col-md-4">
                                                 <div class="bg-white p-3 border rounded shadow-sm">
                                                     <p class="mb-1"><strong>Status:</strong> 
-                                                        <span class="badge <?php echo $t['status']=='completed'?'bg-success':($t['status']=='pending'?'bg-warning':'bg-primary'); ?>">
-                                                            <?php echo ucfirst($t['status']); ?>
+                                                        <span class="badge <?= $status_badge ?>">
+                                                            <?= $status_display ?>
                                                         </span>
                                                     </p>
-                                                    <p class="mb-1"><strong>Priority:</strong> <span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?>"><?php echo ucfirst($t['priority']); ?></span></p>
-                                                    <p class="mb-1"><strong>Team:</strong> <?php echo htmlspecialchars($t['team']); ?></p>
-                                                    <p class="mb-0"><strong>Created:</strong> <?php echo date("d M Y, h:i A", strtotime($t['created_at'])); ?></p>
+                                                    <p class="mb-1"><strong>Priority:</strong> 
+                                                        <span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?>">
+                                                            <?php echo ucfirst($t['priority']); ?>
+                                                        </span>
+                                                    </p>
+                                                    <p class="mb-1"><strong>Team:</strong> <?= htmlspecialchars($t['team'] ?: 'Not Set') ?></p>
+                                                    <p class="mb-0"><strong>Created:</strong> <?= date("d M Y, h:i A", strtotime($t['created_at'])); ?></p>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                     <div class="modal-footer">
-                                        <a href="alltickets.php" class="btn btn-primary">Open All Ticket</a>
+                                        <a href="alltickets.php" class="btn btn-primary">Open All Tickets</a>
                                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                                     </div>
                                 </div>

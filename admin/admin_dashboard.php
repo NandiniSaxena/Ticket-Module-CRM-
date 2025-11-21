@@ -1,8 +1,14 @@
 <?php
 session_start();
+
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+
 require "../config.php";
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit();
 }
 
@@ -74,11 +80,13 @@ $unassigned_tickets = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_
     <div class="section-title">User Management</div>
     <a href="manage_users.php"><i class="bi bi-people me-2"></i> All Users</a>
     <a href="manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
+    <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
     
 
     <div class="section-title">System</div>
     <a href="settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
     <a href="activity_log.php"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
+    <a href="admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
     <a href="../logout.php" class="text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</a>
 </div>
 

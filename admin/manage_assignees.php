@@ -107,6 +107,7 @@ $adminEmail = $_SESSION['email'];
     <div class="section-title">User Management</div>
     <a href="<?= BASE_PATH ?>manage_users.php"><i class="bi bi-people me-2"></i> All Users</a>
     <a href="<?= BASE_PATH ?>manage_assignees.php" class="active"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
+    <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
 
     <div class="section-title">System</div>
     <a href="<?= BASE_PATH ?>settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
@@ -162,7 +163,7 @@ $adminEmail = $_SESSION['email'];
                 <table class="table table-hover mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>#</th>
+                            <th>S.No</th>
                             <th>Name</th>
                             <th>Email</th>
                             <th>Department</th>
