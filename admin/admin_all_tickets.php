@@ -1,7 +1,6 @@
 <?php
 session_start();
 
-// PREVENT BACK BUTTON AFTER LOGOUT (keeps behavior consistent with earlier changes you applied)
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Cache-Control: post-check=0, pre-check=0", false);
 header("Pragma: no-cache");
@@ -41,7 +40,6 @@ if ($_POST && isset($_POST['add_ticket'])) {
     } elseif (!in_array($priority, ['low', 'medium', 'high'])) {
         $error = "Invalid priority.";
     } else {
-        // partial-match duplicate check for same admin
         $dupCheckSql = "
             SELECT id FROM tickets
             WHERE requester_id = ?
@@ -75,9 +73,6 @@ if ($_POST && isset($_POST['add_ticket'])) {
     }
 }
 
-/*
- * Handle Unassign Ticket
- */
 if (isset($_POST['unassign_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $check = $conn->prepare("SELECT assignee_id FROM tickets WHERE id = ? AND deleted_at IS NULL");
@@ -100,9 +95,7 @@ if (isset($_POST['unassign_ticket'])) {
     $check->close();
 }
 
-/*
- * Handle Delete Ticket (soft delete)
- */
+
 if (isset($_POST['delete_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $stmt = $conn->prepare("UPDATE tickets SET deleted_at = NOW() WHERE id = ?");
@@ -111,11 +104,7 @@ if (isset($_POST['delete_ticket'])) {
     $success = "Ticket deleted successfully!";
 }
 
-/*
- * Handle Edit Ticket
- * - block update if the same admin already has another ticket where subject OR description
- *   partially matches (case-insensitive), excluding the current ticket.
- */
+
 if (isset($_POST['edit_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $subject = trim($_POST['subject']);
@@ -128,7 +117,7 @@ if (isset($_POST['edit_ticket'])) {
     } elseif (!in_array($priority, ['low', 'medium', 'high'])) {
         $error = "Invalid priority.";
     } else {
-        // partial-match duplicate check for same admin excluding current ticket
+      
         $dupEditSql = "
             SELECT id FROM tickets
             WHERE requester_id = ?
@@ -160,17 +149,9 @@ if (isset($_POST['edit_ticket'])) {
     }
 }
 
-/*
- * Search filter (Option B: small search box next to Create Ticket button)
- * - Use GET parameter 'q' (already placed in the top-right)
- */
 $q = trim($_GET['q'] ?? '');
 $q_param = '%' . mb_strtolower($q, 'UTF-8') . '%'; // for LIKE comparisons
 
-/*
- * Fetch all tickets with optional search filtering.
- * Searching by subject, description, requester name, assignee name.
- */
 $sql = "
     SELECT t.id, t.subject, t.description, t.priority, t.team, t.created_at, t.assignee_id,
            u1.first_name AS req_first, u1.last_name AS req_last,
@@ -184,7 +165,6 @@ $sql = "
 $params = [];
 $types = "";
 
-// append search condition if q provided
 if ($q !== '') {
     $sql .= " AND (
                 LOWER(t.subject) LIKE ?
@@ -193,7 +173,7 @@ if ($q !== '') {
              OR LOWER(CONCAT(u2.first_name, ' ', u2.last_name)) LIKE ?
            )";
     $types .= "ssss";
-    // add four same pattern params
+    
     $params[] = $q_param;
     $params[] = $q_param;
     $params[] = $q_param;
@@ -255,7 +235,7 @@ $tickets = $stmt->get_result();
         .topbar { height: 60px; background: #fff; margin-left: 250px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 250px); z-index: 999; }
         .content { margin-left: 260px; padding: 90px 30px 30px; }
         .badge-unassigned { background: #6c757d; }
-        /* small search form style */
+      
         .search-form { display:inline-block; margin-right:10px; }
         .search-input { width: 220px; display: inline-block; vertical-align: middle; }
     </style>

@@ -61,7 +61,7 @@ $result = $conn->query("
 
 <div class="sidebar">
     <h4>Tickets</h4>
-    <a href="crm.php">Home</a>
+    <a href="index.php">Home</a>
     <a href="users.php" class="active">Users</a>
     <a href="login.php">Login</a>
     <a href="register.php">Register</a>

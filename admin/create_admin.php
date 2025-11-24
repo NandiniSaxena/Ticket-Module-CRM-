@@ -52,7 +52,6 @@ $adminEmail = $_SESSION['email'];
 
 $success = $error = "";
 
-/* PROMOTE USER TO ADMIN - TICKETS DELETED 100% */
 if ($_POST && isset($_POST['make_admin'])) {
     $user_id = (int)$_POST['user_id'];
 

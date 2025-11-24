@@ -106,7 +106,6 @@ if ($_POST && isset($_POST['change_password'])) {
 }
 
 // Handle Delete User
-// Handle Delete User
 if ($_POST && isset($_POST['delete_user'])) {
     $user_id = (int)$_POST['user_id'];
 
@@ -114,16 +113,11 @@ if ($_POST && isset($_POST['delete_user'])) {
         $error = "You cannot delete yourself!";
     } else {
 
-        // ----------------------------------------
-        // 1️⃣ DELETE ALL TICKETS CREATED BY USER
-        // ----------------------------------------
         $del = $conn->prepare("DELETE FROM tickets WHERE requester_id = ?");
         $del->bind_param("i", $user_id);
         $del->execute();
         $del->close();
-        // ----------------------------------------
-
-        // 2️⃣ NOW DELETE USER
+       
         $stmt = $conn->prepare("DELETE FROM users WHERE id = ? AND role = 'User'");
         $stmt->bind_param("i", $user_id);
 
@@ -356,7 +350,6 @@ $adminEmail = $_SESSION['email'];
     </div>
 </div>
 
-<!-- Add User Modal  -->
 <div class="modal fade" id="addUserModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST">

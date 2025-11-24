@@ -25,9 +25,6 @@ $success = $error = "";
 
 if ($_POST) {
 
-    /* -----------------------------------------
-        MAKE USER AN ASSIGNEE (WITH TICKET DELETE)
-    ------------------------------------------- */
     if (isset($_POST['make_assignee'])) {
 
         $user_id = (int)$_POST['user_id'];
@@ -35,11 +32,8 @@ if ($_POST) {
 
         if (in_array($department, ['Support', 'Technical', 'Billing', 'Sales'])) {
 
-            // ------------- HARD DELETE ALL THEIR OLD TICKETS --------------
             $conn->query("DELETE FROM tickets WHERE requester_id = $user_id");
-            // ----------------------------------------------------------------
-
-            // Now convert to assignee
+            
             $stmt = $conn->prepare("UPDATE users SET role = 'Assignee', department = ? WHERE id = ? AND role = 'User'");
             $stmt->bind_param("si", $department, $user_id);
 
@@ -56,9 +50,6 @@ if ($_POST) {
         }
     }
 
-    /* -------------------------
-       REMOVE ASSIGNEE
-    --------------------------- */
     if (isset($_POST['remove_assignee'])) {
         $user_id = (int)$_POST['user_id'];
 
@@ -223,7 +214,6 @@ $adminEmail = $_SESSION['email'];
     </div>
 </div>
 
-<!-- ADD ASSIGNEE MODAL -->
 <div class="modal fade" id="addAssigneeModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -281,7 +271,6 @@ $adminEmail = $_SESSION['email'];
     </div>
 </div>
 
-<!-- REMOVE ASSIGNEE MODAL -->
 <div class="modal fade" id="removeAssigneeModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
