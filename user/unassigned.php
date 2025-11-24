@@ -17,7 +17,7 @@ $stmtRole->bind_param("i", $_SESSION['user_id']);
 $stmtRole->execute();
 $stmtRole->bind_result($role);
 if ($stmtRole->fetch()) {
-    $_SESSION['role'] = $role; // update session with latest role
+    $_SESSION['role'] = $role;
 } else {
     session_unset();
     session_destroy();
@@ -27,19 +27,17 @@ if ($stmtRole->fetch()) {
 }
 $stmtRole->close();
 
-// If role is Admin, redirect to admin dashboard
+// If Admin, redirect
 if ($_SESSION['role'] === 'Admin') {
     header("Location: ../admin/admin_dashboard.php");
     exit();
 }
 
-
-$fullName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
-$fullName = $fullName ?: "User";
-$email    = $_SESSION['email'] ?? "user@example.com";
+$fullName = trim(($_SESSION['first_name'] ?? '') . ' ' . ($_SESSION['last_name'] ?? '')) ?: 'User';
+$email    = $_SESSION['email'] ?? 'user@example.com';
 $user_id  = $_SESSION['user_id'];
 
-// Fetch only unassigned tickets of this user
+// Fetch unassigned tickets
 $stmt = $conn->prepare("
     SELECT t.id, t.subject, t.description, t.status, t.priority, t.team, t.created_at
     FROM tickets t 
@@ -54,36 +52,55 @@ $tickets = $stmt->get_result();
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Unassigned Tickets</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>
-        body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
-        .sidebar {
-            width: 230px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0;
-            color: white; padding-top: 20px; z-index: 1000;
-        }
-        .sidebar h4 { text-align: center; margin-bottom: 30px; font-weight: bold; }
-        .sidebar a {
-            padding: 14px 20px; display: block; color: #c9c9c9; font-size: 15px;
-            text-decoration: none; border-left: 3px solid transparent;
-        }
-        .sidebar a:hover, .sidebar a.active {
-            background: #2d3238; color: white; border-left-color: #0d6efd;
-        }
-        .topbar {
-            height: 60px; background: #fff; margin-left: 230px; display: flex;
-            align-items: center; justify-content: space-between; padding: 0 25px;
-            border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
-        }
-        .content { margin-left: 240px; padding: 90px 30px 30px; }
-        .profile-btn { background: none; border: none; padding: 0; }
-    </style>
+<meta charset="UTF-8">
+<title>Unassigned Tickets</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<style>
+body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
+
+/* Sidebar */
+.sidebar {
+    width: 230px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0;
+    color: white; padding-top: 20px; z-index: 1000; transition: 0.3s;
+}
+.sidebar h4 { text-align: center; margin-bottom: 30px; font-weight: bold; }
+.sidebar a {
+    padding: 14px 20px; display: block; color: #c9c9c9; font-size: 15px;
+    text-decoration: none; border-left: 3px solid transparent;
+}
+.sidebar a:hover, .sidebar a.active {
+    background: #2d3238; color: white; border-left-color: #0d6efd;
+}
+
+/* Topbar */
+.topbar {
+    height: 60px; background: #fff; margin-left: 230px; display: flex;
+    align-items: center; justify-content: space-between; padding: 0 25px;
+    border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
+}
+
+/* Content */
+.content { margin-left: 240px; padding: 90px 30px 30px; }
+.profile-btn { background: none; border: none; padding: 0; }
+
+/* Table responsive hover */
+.table-responsive { overflow-x: auto; }
+
+/* Mobile responsiveness */
+@media (max-width: 991px) {
+    .sidebar { left: -250px; position: fixed; width: 230px; }
+    .sidebar.show { left: 0; }
+    .topbar { margin-left: 0; width: 100%; padding: 0 15px; }
+    .content { margin-left: 0; padding: 90px 15px 15px; }
+    .hamburger { font-size: 1.8rem; cursor: pointer; margin-right: 15px; }
+}
+</style>
 </head>
 <body>
 
-<div class="sidebar">
+<div class="sidebar" id="sidebar">
     <h4>Helpdesk</h4>
     <a href="dashboard.php">Dashboard</a>
     <a href="alltickets.php">All Tickets</a>
@@ -93,18 +110,21 @@ $tickets = $stmt->get_result();
     <a href="profile.php">My Profile</a>
 </div>
 
-<div class="topbar">
-    <div><strong>Unassigned Tickets</strong></div>
+<div class="topbar d-flex align-items-center justify-content-between">
     <div class="d-flex align-items-center">
-        <span class="fw-bold me-3"><?php echo htmlspecialchars($fullName); ?></span>
+        <span class="hamburger d-lg-none" onclick="toggleSidebar()">&#9776;</span>
+        <strong>Unassigned Tickets</strong>
+    </div>
+    <div class="d-flex align-items-center">
+        <span class="fw-bold me-3"><?= htmlspecialchars($fullName) ?></span>
         <div class="dropdown">
             <button class="profile-btn" data-bs-toggle="dropdown">
                 <i class="bi bi-person-circle fs-3"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li class="dropdown-header text-center">
-                    <div class="fw-bold"><?php echo htmlspecialchars($fullName); ?></div>
-                    <small><?php echo htmlspecialchars($email); ?></small>
+                    <div class="fw-bold"><?= htmlspecialchars($fullName) ?></div>
+                    <small><?= htmlspecialchars($email) ?></small>
                 </li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="profile.php">My Profile</a></li>
@@ -133,28 +153,20 @@ $tickets = $stmt->get_result();
                         </tr>
                     </thead>
                     <tbody>
-                        <?php $counter = 1; while ($t = $tickets->fetch_assoc()): ?>
+                        <?php $counter=1; while($t = $tickets->fetch_assoc()): ?>
                         <tr>
                             <td><strong><?= $counter++ ?></strong></td>
-                            <td>
-                                <a  class="text-decoration-none">
-                                    <?= htmlspecialchars($t['subject']) ?>
-                                </a>
-                            </td>
-                            <td>
-                                <span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
-                                    <?= ucfirst($t['priority']) ?>
-                                </span>
-                            </td>
+                            <td><?= htmlspecialchars($t['subject']) ?></td>
+                            <td><span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
+                                <?= ucfirst($t['priority']) ?></span></td>
                             <td><?= htmlspecialchars($t['team']) ?></td>
                             <td><?= date("d M Y", strtotime($t['created_at'])) ?></td>
                             <td>
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ticketModal<?= $t['id'] ?>">
-                                    View
-                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ticketModal<?= $t['id'] ?>">View</button>
                             </td>
                         </tr>
 
+                        <!-- Modal -->
                         <div class="modal fade" id="ticketModal<?= $t['id'] ?>" tabindex="-1">
                             <div class="modal-dialog modal-lg">
                                 <div class="modal-content">
@@ -168,20 +180,12 @@ $tickets = $stmt->get_result();
                                         <div class="row">
                                             <div class="col-md-8">
                                                 <h6><strong>Full Description</strong></h6>
-                                                <div class="bg-light p-4 rounded">
-                                                    <?= nl2br(htmlspecialchars($t['description'] ?: 'No description provided.')) ?>
-                                                </div>
+                                                <div class="bg-light p-4 rounded"><?= nl2br(htmlspecialchars($t['description'] ?: 'No description provided.')) ?></div>
                                             </div>
                                             <div class="col-md-4">
                                                 <div class="bg-white p-3 border rounded shadow-sm">
-                                                    <p class="mb-1"><strong>Status:</strong> 
-                                                        <span class="badge bg-secondary">Unassigned</span>
-                                                    </p>
-                                                    <p class="mb-1"><strong>Priority:</strong> 
-                                                        <span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
-                                                            <?= ucfirst($t['priority']) ?>
-                                                        </span>
-                                                    </p>
+                                                    <p class="mb-1"><strong>Status:</strong> <span class="badge bg-secondary">Unassigned</span></p>
+                                                    <p class="mb-1"><strong>Priority:</strong> <span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>"><?= ucfirst($t['priority']) ?></span></p>
                                                     <p class="mb-1"><strong>Team:</strong> <?= htmlspecialchars($t['team']) ?></p>
                                                     <p class="mb-0"><strong>Created:</strong> <?= date("d M Y, h:i A", strtotime($t['created_at'])) ?></p>
                                                 </div>
@@ -211,6 +215,11 @@ $tickets = $stmt->get_result();
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('show');
+}
+</script>
 </body>
 </html>
 

@@ -1,6 +1,3 @@
-<?php
-
-?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,6 +8,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        * { box-sizing: border-box; }
+
         body {
             margin: 0;
             padding: 0;
@@ -34,8 +33,7 @@
 
         .left {
             width: 45%;
-            background: url('reg.jpg')
-                       center/cover no-repeat;
+            background: url('reg.jpg') center/cover no-repeat;
             color: white;
             padding: 50px 30px;
             display: flex;
@@ -111,29 +109,45 @@
         }
 
         .small-text a {
-            color: darkcyan;
+            color: #007bff;
             text-decoration: none;
             font-weight: 600;
         }
 
         .small-text a:hover {
-            color: black;
+            color: #0056b3;
         }
 
-        @media (max-width: 900px) {
+        /* RESPONSIVE FOR TABLETS AND PHONES ONLY */
+        @media (max-width: 768px) {
             .container {
-                width: 95%;
-                height: auto;
                 flex-direction: column;
+                height: auto;
+                border-radius: 15px;
             }
             .left, .right {
                 width: 100%;
-                height: auto;
+                padding: 30px 20px;
             }
             .left {
-                height: 250px;
+                height: 180px;
+                padding: 20px;
             }
+            .left h1 { font-size: 26px; }
+            .left p { font-size: 14px; }
+            .right h2 { font-size: 24px; margin-bottom: 20px; }
+            .input-box input { padding: 12px; font-size: 14px; }
+            .btn-main { padding: 14px; font-size: 15px; }
         }
+
+        @media (max-width: 480px) {
+            .left { display: none; } /* hide left image for very small screens */
+            .right { width: 100%; padding: 20px; }
+            .right h2 { font-size: 22px; }
+            .input-box input { padding: 12px; font-size: 14px; }
+            .btn-main { padding: 12px; font-size: 14px; }
+        }
+
     </style>
 </head>
 
@@ -150,7 +164,6 @@
         <h2>Login</h2>
 
         <form method="POST" action="login_process.php">
-
             <div class="input-box">
                 <input type="email" name="email" placeholder="Email address" required>
             </div>
@@ -160,7 +173,6 @@
             </div>
 
             <button type="submit" class="btn-main">Login →</button>
-
         </form>
 
         <div class="divider"></div>

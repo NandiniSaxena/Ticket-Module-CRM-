@@ -17,7 +17,7 @@ $stmtRole->bind_param("i", $_SESSION['user_id']);
 $stmtRole->execute();
 $stmtRole->bind_result($role);
 if ($stmtRole->fetch()) {
-    $_SESSION['role'] = $role; // update session with latest role
+    $_SESSION['role'] = $role;
 } else {
     session_unset();
     session_destroy();
@@ -32,7 +32,6 @@ if ($_SESSION['role'] === 'Admin') {
     header("Location: ../admin/admin_dashboard.php");
     exit();
 }
-
 
 $fullName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 $fullName = $fullName ?: "User";
@@ -79,11 +78,20 @@ $tickets = $stmt->get_result();
         }
         .content { margin-left: 240px; padding: 90px 30px 30px; }
         .profile-btn { background: none; border: none; padding: 0; }
+
+        /* Mobile Responsiveness */
+        @media (max-width: 991.98px) {
+            .sidebar { left: -250px; transition: 0.3s; position: fixed; z-index: 1000; }
+            .sidebar.show { left: 0; }
+            .topbar { margin-left: 0; width: 100%; }
+            .content { margin-left: 0; padding: 90px 15px 30px; }
+            .hamburger { font-size: 1.8rem; cursor: pointer; margin-right: 15px; display: inline-block; }
+        }
     </style>
 </head>
 <body>
 
-<div class="sidebar">
+<div class="sidebar" id="sidebar">
     <h4>Helpdesk</h4>
     <a href="dashboard.php">Dashboard</a>
     <a href="alltickets.php">All Tickets</a>
@@ -93,8 +101,11 @@ $tickets = $stmt->get_result();
     <a href="profile.php">My Profile</a>
 </div>
 
-<div class="topbar">
-    <div><strong>Pending Tickets</strong></div>
+<div class="topbar d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center">
+        <span class="hamburger d-lg-none" onclick="toggleSidebar()">&#9776;</span>
+        <strong>Pending Tickets</strong>
+    </div>
     <div class="d-flex align-items-center">
         <span class="fw-bold me-3"><?php echo htmlspecialchars($fullName); ?></span>
         <div class="dropdown">
@@ -212,6 +223,12 @@ $tickets = $stmt->get_result();
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('show');
+}
+</script>
+
 </body>
 </html>
 

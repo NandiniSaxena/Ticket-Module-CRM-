@@ -33,8 +33,6 @@ if ($_SESSION['role'] === 'Admin') {
     exit();
 }
 
-
-
 $fullName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 $fullName = $fullName ?: "User";
 $email    = $_SESSION['email'] ?? "user@example.com";
@@ -60,43 +58,54 @@ $recent_tickets = $stmt->get_result();
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Helpdesk Dashboard</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>
-        body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
-        .sidebar {
-            width: 230px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0;
-            color: white; padding-top: 20px; z-index: 1000;
-        }
-        .sidebar h4 { text-align: center; margin-bottom: 30px; font-weight: bold; }
-        .sidebar a {
-            padding: 14px 20px; display: block; color: #c9c9c9; font-size: 15px;
-            text-decoration: none; border-left: 3px solid transparent;
-        }
-        .sidebar a:hover, .sidebar a.active {
-            background: #2d3238; color: white; border-left-color: #0d6efd;
-        }
-        .topbar {
-            height: 60px; background: #fff; margin-left: 230px; display: flex;
-            align-items: center; justify-content: space-between; padding: 0 25px;
-            border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
-        }
-        .content { margin-left: 240px; padding: 90px 30px 30px; }
-        .stat-card {
-            background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-            text-align: center; transition: 0.3s;
-        }
-        .stat-card:hover { transform: translateY(-5px); }
-        .stat-number { font-size: 2.5rem; font-weight: bold; }
-        .stat-label { color: #666; font-size: 0.9rem; margin-top: 8px; }
-        .profile-btn { background: none; border: none; padding: 0; }
-    </style>
+<meta charset="UTF-8">
+<title>Helpdesk Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<style>
+body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
+.sidebar {
+    width: 230px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0;
+    color: white; padding-top: 20px; z-index: 1000;
+}
+.sidebar h4 { text-align: center; margin-bottom: 30px; font-weight: bold; }
+.sidebar a {
+    padding: 14px 20px; display: block; color: #c9c9c9; font-size: 15px;
+    text-decoration: none; border-left: 3px solid transparent;
+}
+.sidebar a:hover, .sidebar a.active {
+    background: #2d3238; color: white; border-left-color: #0d6efd;
+}
+.topbar {
+    height: 60px; background: #fff; margin-left: 230px; display: flex;
+    align-items: center; justify-content: space-between; padding: 0 25px;
+    border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
+}
+.content { margin-left: 240px; padding: 90px 15px 30px; }
+.stat-card {
+    background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    text-align: center; transition: 0.3s;
+}
+.stat-card:hover { transform: translateY(-5px); }
+.stat-number { font-size: 2.2rem; font-weight: bold; }
+.stat-label { color: #666; font-size: 0.9rem; margin-top: 8px; }
+.profile-btn { background: none; border: none; padding: 0; }
+
+/* Mobile Responsiveness */
+@media (max-width: 991px) {
+    .sidebar { position: fixed; left: -250px; transition: 0.3s; width: 230px; }
+    .sidebar.show { left: 0; }
+    .topbar { margin-left: 0; width: 100%; }
+    .content { margin-left: 0; padding: 90px 15px 15px; }
+    .hamburger { font-size: 1.8rem; cursor: pointer; margin-right: 15px; }
+    .stat-number { font-size: 1.8rem; }
+}
+</style>
 </head>
 <body>
 
-<div class="sidebar">
+<div class="sidebar" id="sidebar">
     <h4>Helpdesk</h4>
     <a href="dashboard.php" class="active">Dashboard</a>
     <a href="alltickets.php">All Tickets</a>
@@ -106,8 +115,11 @@ $recent_tickets = $stmt->get_result();
     <a href="profile.php">My Profile</a>
 </div>
 
-<div class="topbar">
-    <div><strong>Dashboard / Overview</strong></div>
+<div class="topbar d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center">
+        <span class="hamburger d-lg-none" onclick="toggleSidebar()">&#9776;</span>
+        <strong>Dashboard / Overview</strong>
+    </div>
     <div class="d-flex align-items-center">
         <span class="fw-bold me-3"><?php echo htmlspecialchars($fullName); ?></span>
         <div class="dropdown">
@@ -128,27 +140,26 @@ $recent_tickets = $stmt->get_result();
 </div>
 
 <div class="content">
-
-    <div class="row g-4 mb-5">
-        <div class="col-md-3">
+    <div class="row g-4 mb-4">
+        <div class="col-6 col-md-3">
             <div class="stat-card border-start border-primary border-5">
                 <div class="stat-number text-primary"><?php echo $total_tickets; ?></div>
                 <div class="stat-label">Total Tickets</div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-6 col-md-3">
             <div class="stat-card border-start border-warning border-5">
                 <div class="stat-number text-warning"><?php echo $open_tickets; ?></div>
                 <div class="stat-label">Open / In Progress</div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-6 col-md-3">
             <div class="stat-card border-start border-success border-5">
                 <div class="stat-number text-success"><?php echo $closed_tickets; ?></div>
                 <div class="stat-label">Completed</div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-6 col-md-3">
             <div class="stat-card border-start border-danger border-5">
                 <div class="stat-number text-danger"><?php echo $pending_tickets; ?></div>
                 <div class="stat-label">Pending</div>
@@ -179,7 +190,6 @@ $recent_tickets = $stmt->get_result();
                         <?php 
                         $counter = 1;
                         while ($t = $recent_tickets->fetch_assoc()): 
-                           
                             $status_display = $t['status'] == 'inprogress' ? 'In Progress' : 
                                             ($t['status'] == 'onhold' ? 'On Hold' : ucfirst($t['status']));
                             $status_badge = $t['status'] == 'completed' ? 'bg-success' : 
@@ -188,21 +198,9 @@ $recent_tickets = $stmt->get_result();
                         ?>
                         <tr>
                             <td><strong><?php echo $counter++; ?></strong></td>
-                            <td>
-                                <a href="#"class="text-decoration-none">
-                                    <?php echo htmlspecialchars($t['subject']); ?>
-                                </a>
-                            </td>
-                            <td>
-                                <span class="badge rounded-pill <?= $status_badge ?>">
-                                    <?= $status_display ?>
-                                </span>
-                            </td>
-                            <td>
-                                <span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?>">
-                                    <?php echo ucfirst($t['priority']); ?>
-                                </span>
-                            </td>
+                            <td><a href="#" class="text-decoration-none"><?php echo htmlspecialchars($t['subject']); ?></a></td>
+                            <td><span class="badge rounded-pill <?= $status_badge ?>"><?= $status_display ?></span></td>
+                            <td><span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?>"><?php echo ucfirst($t['priority']); ?></span></td>
                             <td><?php echo htmlspecialchars($t['team'] ?: 'Not Set'); ?></td>
                             <td><?php echo date("d M Y", strtotime($t['created_at'])); ?></td>
                             <td>
@@ -214,6 +212,7 @@ $recent_tickets = $stmt->get_result();
                             </td>
                         </tr>
 
+                        <!-- Modal -->
                         <div class="modal fade" id="ticketModal<?php echo $t['id']; ?>" tabindex="-1">
                             <div class="modal-dialog modal-lg">
                                 <div class="modal-content">
@@ -234,14 +233,10 @@ $recent_tickets = $stmt->get_result();
                                             <div class="col-md-4">
                                                 <div class="bg-white p-3 border rounded shadow-sm">
                                                     <p class="mb-1"><strong>Status:</strong> 
-                                                        <span class="badge <?= $status_badge ?>">
-                                                            <?= $status_display ?>
-                                                        </span>
+                                                        <span class="badge <?= $status_badge ?>"><?= $status_display ?></span>
                                                     </p>
                                                     <p class="mb-1"><strong>Priority:</strong> 
-                                                        <span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?>">
-                                                            <?php echo ucfirst($t['priority']); ?>
-                                                        </span>
+                                                        <span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?>"><?php echo ucfirst($t['priority']); ?></span>
                                                     </p>
                                                     <p class="mb-1"><strong>Team:</strong> <?= htmlspecialchars($t['team'] ?: 'Not Set') ?></p>
                                                     <p class="mb-0"><strong>Created:</strong> <?= date("d M Y, h:i A", strtotime($t['created_at'])); ?></p>
@@ -272,6 +267,11 @@ $recent_tickets = $stmt->get_result();
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('show');
+}
+</script>
 </body>
 </html>
 

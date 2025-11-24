@@ -17,7 +17,7 @@ $stmtRole->bind_param("i", $_SESSION['user_id']);
 $stmtRole->execute();
 $stmtRole->bind_result($role);
 if ($stmtRole->fetch()) {
-    $_SESSION['role'] = $role; // update session with latest role
+    $_SESSION['role'] = $role;
 } else {
     session_unset();
     session_destroy();
@@ -27,7 +27,6 @@ if ($stmtRole->fetch()) {
 }
 $stmtRole->close();
 
-// If role is Admin, redirect to admin dashboard
 if ($_SESSION['role'] === 'Admin') {
     header("Location: ../admin/admin_dashboard.php");
     exit();
@@ -44,10 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($subject) || empty($description)) {
         $error = "Subject and description are required!";
-    } 
-    else {
-
-       
+    } else {
         $check = $conn->prepare("
             SELECT id FROM tickets 
             WHERE requester_id = ? 
@@ -60,7 +56,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($check->num_rows > 0) {
             $error = "You have already submitted a ticket with this Subject or Description. Please use a different one.";
         } else {
-          
             $stmt = $conn->prepare("INSERT INTO tickets (subject, description, priority, team, requester_id, status, created_at) 
                                     VALUES (?, ?, ?, ?, ?, 'open', NOW())");
             $stmt->bind_param("ssssi", $subject, $description, $priority, $team, $_SESSION['user_id']);
@@ -78,44 +73,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Create New Ticket - Helpdesk</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>
-        body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
-        .sidebar {
-            width: 230px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0;
-            color: white; padding-top: 20px; z-index: 1000;
-        }
-        .sidebar h4 { text-align: center; margin-bottom: 30px; font-weight: bold; }
-        .sidebar a {
-            padding: 14px 20px; display: block; color: #c9c9c9; font-size: 15px;
-            text-decoration: none; border-left: 3px solid transparent;
-        }
-        .sidebar a:hover, .sidebar a.active {
-            background: #2d3238; color: white; border-left-color: #0d6efd;
-        }
-        .topbar {
-            height: 60px; background: #fff; margin-left: 230px; display: flex;
-            align-items: center; justify-content: space-between; padding: 0 25px;
-            border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
-        }
-        .content { margin-left: 240px; padding: 90px 30px 30px; }
-        .card { border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
-        .form-label { font-weight: 600; color: #333; }
-        .priority-high { background: #dc3545; }
-        .priority-medium { background: #ffc107; color: #000; }
-        .priority-low { background: #198754; }
-    </style>
+<meta charset="UTF-8">
+<title>Create New Ticket - Helpdesk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<style>
+body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; margin:0; }
+
+/* Sidebar */
+.sidebar {
+    width: 230px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0;
+    color: white; padding-top: 20px; z-index: 1000; transition: 0.3s;
+}
+.sidebar h4 { text-align: center; margin-bottom: 30px; font-weight: bold; }
+.sidebar a {
+    padding: 14px 20px; display: block; color: #c9c9c9; font-size: 15px;
+    text-decoration: none; border-left: 3px solid transparent;
+}
+.sidebar a:hover, .sidebar a.active { background: #2d3238; color: white; border-left-color: #0d6efd; }
+
+/* Topbar */
+.topbar {
+    height: 60px; background: #fff; margin-left: 230px; display: flex;
+    align-items: center; justify-content: space-between; padding: 0 25px;
+    border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
+}
+
+/* Content */
+.content { margin-left: 240px; padding: 90px 30px 30px; }
+
+/* Card and Form */
+.card { border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+.form-label { font-weight: 600; color: #333; }
+
+/* Mobile styles */
+@media (max-width: 991px) {
+    .sidebar { left: -250px; width: 230px; }
+    .sidebar.show { left: 0; }
+    .topbar { margin-left: 0; width: 100%; padding: 0 15px; }
+    .content { margin-left: 0; padding: 90px 15px 15px; }
+    .hamburger { font-size: 1.8rem; cursor: pointer; margin-right: 15px; }
+    .row > [class*="col-"] { margin-bottom: 20px; }
+}
+</style>
 </head>
 <body>
 
-<div class="sidebar">
+<div class="sidebar" id="sidebar">
     <h4>Helpdesk</h4>
     <a href="dashboard.php">Dashboard</a>
     <a href="alltickets.php">All Tickets</a>
@@ -125,8 +133,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <a href="profile.php">My Profile</a>
 </div>
 
-<div class="topbar">
-    <div><strong>Create New Ticket</strong></div>
+<div class="topbar d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center">
+        <span class="hamburger d-lg-none" onclick="toggleSidebar()">&#9776;</span>
+        <strong>Create New Ticket</strong>
+    </div>
     <div class="d-flex align-items-center">
         <span class="fw-bold me-3"><?php echo htmlspecialchars($fullName); ?></span>
         <div class="dropdown">
@@ -151,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="card-header bg-white">
             <h4 class="mb-0">Submit a New Support Request</h4>
         </div>
-        <div class="card-body p-5">
+        <div class="card-body p-4">
 
             <?php if (isset($success)): ?>
                 <div class="alert alert-success text-center fs-5">
@@ -167,21 +178,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form method="POST" action="">
                 <div class="row">
                     <div class="col-md-8">
-                        <div class="mb-4">
+                        <div class="mb-3">
                             <label class="form-label">Subject <span class="text-danger">*</span></label>
-                            <input type="text" name="subject" class="form-control form-control-lg" placeholder="e.g., Website login not working" required value="<?php echo $_POST['subject'] ?? ''; ?>">
+                            <input type="text" name="subject" class="form-control form-control-lg" required value="<?php echo $_POST['subject'] ?? ''; ?>">
                         </div>
-
-                        <div class="mb-4">
+                        <div class="mb-3">
                             <label class="form-label">Description <span class="text-danger">*</span></label>
-                            <textarea name="description" class="form-control" rows="8" placeholder="Please explain the issue in detail..." required><?php echo $_POST['description'] ?? ''; ?></textarea>
+                            <textarea name="description" class="form-control" rows="6" required><?php echo $_POST['description'] ?? ''; ?></textarea>
                         </div>
                     </div>
 
                     <div class="col-md-4">
-                        <div class="bg-light p-4 rounded">
+                        <div class="bg-light p-3 rounded">
                             <h6 class="fw-bold mb-3">Ticket Details</h6>
-
                             <div class="mb-3">
                                 <label class="form-label">Priority</label>
                                 <select name="priority" class="form-select">
@@ -190,8 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <option value="high" <?php echo ($_POST['priority']??'')=='high'?'selected':''; ?>>High (Urgent)</option>
                                 </select>
                             </div>
-
-                            <div class="mb-4">
+                            <div class="mb-3">
                                 <label class="form-label">Team / Department</label>
                                 <select name="team" class="form-select">
                                     <option value="Support" <?php echo ($_POST['team']??'')=='Support'?'selected':''; ?>>Support</option>
@@ -200,7 +208,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <option value="Sales">Sales</option>
                                 </select>
                             </div>
-
                             <hr>
                             <p class="text-muted small">
                                 <strong>Requester:</strong> <?php echo htmlspecialchars($fullName); ?><br>
@@ -210,9 +217,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
 
-                <div class="mt-4">
-                    <button type="submit" class="btn btn-primary btn-lg px-5">Submit Ticket</button>
-                    <a href="dashboard.php" class="btn btn-secondary btn-lg ms-3">Cancel</a>
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-primary btn-lg px-4">Submit Ticket</button>
+                    <a href="dashboard.php" class="btn btn-secondary btn-lg ms-2">Cancel</a>
                 </div>
             </form>
             <?php endif; ?>
@@ -221,5 +228,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('show');
+}
+</script>
 </body>
 </html>
