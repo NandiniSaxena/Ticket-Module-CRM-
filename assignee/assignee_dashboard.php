@@ -5,7 +5,6 @@ header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
 header("Expires: 0");
 
-
 require "../config.php";
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Assignee') {
@@ -16,6 +15,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Assignee') {
 $assignee_id = $_SESSION['user_id'];
 $assigneeName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 
+// Handle AJAX requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     header('Content-Type: application/json');
 
@@ -28,24 +28,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmt->bind_param("sii", $new_status, $ticket_id, $assignee_id);
             $success = $stmt->execute();
 
-           
-            $total   = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND deleted_at IS NULL")->fetch_row()[0];
-            $inprog  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'inprogress' AND deleted_at IS NULL")->fetch_row()[0];
-            $pend    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'pending' AND deleted_at IS NULL")->fetch_row()[0];
-            $hold    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'onhold' AND deleted_at IS NULL")->fetch_row()[0];
-            $comp    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'completed' AND deleted_at IS NULL")->fetch_row()[0];
+            $counts = [
+                'total'      => $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND deleted_at IS NULL")->fetch_row()[0],
+                'inprogress' => $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='inprogress' AND deleted_at IS NULL")->fetch_row()[0],
+                'pending'    => $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='pending' AND deleted_at IS NULL")->fetch_row()[0],
+                'onhold'     => $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='onhold' AND deleted_at IS NULL")->fetch_row()[0],
+                'completed'  => $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='completed' AND deleted_at IS NULL")->fetch_row()[0],
+            ];
+            $counts['waiting'] = $counts['pending'] + $counts['onhold'];
 
-            echo json_encode([
-                'success' => $success,
-                'counts' => [
-                    'total' => $total,
-                    'inprogress' => $inprog,
-                    'pending' => $pend,
-                    'onhold' => $hold,
-                    'completed' => $comp,
-                    'waiting' => $pend + $hold
-                ]
-            ]);
+            echo json_encode(['success' => $success, 'counts' => $counts]);
         }
         exit();
     }
@@ -54,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $ticket_id = (int)$_POST['ticket_id'];
         $stmt = $conn->prepare("
             SELECT t.id, t.subject, t.description, t.priority, t.status, t.created_at,
-                   u.first_name, u.last_name 
+                   u.first_name, u.last_name
             FROM tickets t
             LEFT JOIN users u ON t.requester_id = u.id
             WHERE t.id = ? AND t.assignee_id = ?
@@ -67,14 +59,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
+// Fetch counts
 $total_my_tickets   = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND deleted_at IS NULL")->fetch_row()[0];
-$inprogress_tickets = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'inprogress' AND deleted_at IS NULL")->fetch_row()[0];
-$pending_tickets    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'pending' AND deleted_at IS NULL")->fetch_row()[0];
-$onhold_tickets     = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'onhold' AND deleted_at IS NULL")->fetch_row()[0];
-$completed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'completed' AND deleted_at IS NULL")->fetch_row()[0];
+$inprogress_tickets = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='inprogress' AND deleted_at IS NULL")->fetch_row()[0];
+$pending_tickets    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='pending' AND deleted_at IS NULL")->fetch_row()[0];
+$onhold_tickets     = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='onhold' AND deleted_at IS NULL")->fetch_row()[0];
+$completed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status='completed' AND deleted_at IS NULL")->fetch_row()[0];
 
+// Fetch latest tickets
 $stmt = $conn->prepare("
-    SELECT t.id, t.subject, t.status, t.priority, t.created_at, u.first_name, u.last_name 
+    SELECT t.id, t.subject, t.status, t.priority, t.created_at, u.first_name, u.last_name
     FROM tickets t
     LEFT JOIN users u ON t.requester_id = u.id
     WHERE t.assignee_id = ? AND t.deleted_at IS NULL
@@ -94,7 +88,7 @@ $recent_tickets = $stmt->get_result();
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <style>
         body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
-        .sidebar { width: 250px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0; color: white; padding-top: 20px; z-index: 1000; overflow-y: auto; }
+        .sidebar { width: 250px; height: 100vh; background: #1a1e21; position: fixed; top: 0; left: 0; color: white; padding-top: 20px; overflow-y: auto; }
         .sidebar h4 { text-align: center; margin-bottom: 30px; font-weight: bold; color: #28a745; }
         .sidebar a { padding: 14px 25px; display: block; color: #c9c9c9; font-size: 15px; text-decoration: none; border-left: 4px solid transparent; transition: all 0.3s; }
         .sidebar a:hover, .sidebar a.active { background: #2d3238; color: white; border-left-color: #28a745; }
@@ -140,7 +134,6 @@ $recent_tickets = $stmt->get_result();
 <div class="content">
     <h2 class="mb-4">Welcome back, <span class="text-success"><?= htmlspecialchars($_SESSION['first_name']) ?>!</span></h2>
 
-    
     <div class="row g-4 mb-5">
         <div class="col-md-3"><div class="stat-card border-start border-primary border-5"><div class="stat-number text-primary" id="stat-total"><?= $total_my_tickets ?></div><div class="stat-label">Total Assigned</div></div></div>
         <div class="col-md-3"><div class="stat-card border-start border-warning border-5"><div class="stat-number text-warning" id="stat-inprogress"><?= $inprogress_tickets ?></div><div class="stat-label">In Progress</div></div></div>
@@ -148,7 +141,6 @@ $recent_tickets = $stmt->get_result();
         <div class="col-md-3"><div class="stat-card border-start border-success border-5"><div class="stat-number text-success" id="stat-completed"><?= $completed_tickets ?></div><div class="stat-label">Completed</div></div></div>
     </div>
 
-  
     <div class="card shadow-sm">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Latest Tickets (5)</h5>
@@ -198,9 +190,7 @@ $recent_tickets = $stmt->get_result();
                             </select>
                         </td>
                         <td>
-                            <button class="btn btn-sm btn-open view-ticket" data-id="<?= $t['id'] ?>">
-                                Open
-                            </button>
+                            <button class="btn btn-sm btn-open view-ticket" data-id="<?= $t['id'] ?>">Open</button>
                         </td>
                     </tr>
                     <?php endwhile; ?>
@@ -285,7 +275,7 @@ document.querySelectorAll('.status-changer').forEach(sel => {
                 document.getElementById('stat-waiting').textContent = data.counts.waiting;
                 document.getElementById('stat-completed').textContent = data.counts.completed;
 
-                this.value = '';
+                this.value = newStatus; // Keep select synced
                 this.closest('tr').style.backgroundColor = '#d4edda';
                 setTimeout(() => this.closest('tr').style.backgroundColor = '', 800);
             }
@@ -293,11 +283,9 @@ document.querySelectorAll('.status-changer').forEach(sel => {
     });
 });
 
-
 document.querySelectorAll('.view-ticket').forEach(btn => {
     btn.addEventListener('click', function() {
         const id = this.dataset.id;
-
         fetch('', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
