@@ -3,7 +3,7 @@ session_start();
 require "../config.php";
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Assignee') {
-    header("Location: login.php"); exit();
+    header("Location: ../login.php"); exit();
 }
 
 $assignee_id = $_SESSION['user_id'];
@@ -147,7 +147,7 @@ $tickets = $stmt->get_result();
                         $serial = 1;
                         while ($t = $tickets->fetch_assoc()): ?>
                         <tr>
-                            <td><?= $serial++ ?></td>
+                            <td><?= $serial++?></td>
                             <td><?= htmlspecialchars($t['subject']) ?></td>
                             <td><?= htmlspecialchars($t['first_name'].' '.$t['last_name']) ?></td>
                             <td><span class="badge bg-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'secondary') ?>"><?= ucfirst($t['priority']) ?></span></td>

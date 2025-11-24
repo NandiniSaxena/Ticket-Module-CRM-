@@ -2,10 +2,49 @@
 session_start();
 require "../config.php";
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
-    header("Location: login.php");
+// Disable caching
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Check if logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: ../login.php");
     exit();
 }
+
+// Fetch latest user info from DB
+$stmt = $conn->prepare("SELECT first_name, last_name, email, role FROM users WHERE id = ?");
+$stmt->bind_param("i", $_SESSION['user_id']);
+$stmt->execute();
+$stmt->store_result();
+
+if ($stmt->num_rows === 0) {
+    // User deleted
+    session_unset();
+    session_destroy();
+    header("Location: ../login.php");
+    exit();
+}
+
+$stmt->bind_result($first_name, $last_name, $email, $role);
+$stmt->fetch();
+
+// Redirect based on current role
+if ($role !== 'Admin') {
+    // If role changed from Admin -> User
+    header("Location: ../user/dashboard.php");
+    exit();
+}
+
+// Update session values to latest DB info
+$_SESSION['first_name'] = $first_name;
+$_SESSION['last_name'] = $last_name;
+$_SESSION['email'] = $email;
+$_SESSION['role'] = $role;
+
+$stmt->close();
+
 
 $current_admin_id = $_SESSION['user_id'];
 $adminName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
@@ -38,17 +77,29 @@ if ($_POST && isset($_POST['create_admin'])) {
         $stmt->close();
     }
 }
-
 // Handle Promote to Admin
 if ($_POST && isset($_POST['promote_admin'])) {
     $user_id = (int)$_POST['user_id'];
     if ($user_id == $current_admin_id) {
         $error = "You cannot change your own role!";
     } else {
+        // Promote user to Admin
         $stmt = $conn->prepare("UPDATE users SET role = 'Admin', department = NULL WHERE id = ? AND role != 'Admin'");
         $stmt->bind_param("i", $user_id);
         if ($stmt->execute() && $stmt->affected_rows > 0) {
-            $success = "User promoted to Administrator!";
+            
+            // DELETE all tickets created by this user
+            $del_stmt = $conn->prepare("DELETE FROM tickets WHERE requester_id = ?");
+            $del_stmt->bind_param("i", $user_id);
+            $del_stmt->execute();
+            $del_stmt->close();
+
+            // Update session if the promoted user is currently logged in
+            if ($_SESSION['user_id'] == $user_id) {
+                $_SESSION['role'] = 'Admin';
+            }
+
+            $success = "User promoted to Administrator and their tickets deleted!";
         } else {
             $error = "User not found or already admin.";
         }
@@ -180,7 +231,7 @@ $non_admins = $stmt2->get_result();
     <a href="manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
     <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
     <div class="section-title">System</div>
-    <a href="settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
+    <!--<a href="settings.php"><i class="bi bi-gear me-2"></i> Settings</a>-->
     <a href="activity_log.php"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
     <a href="admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
     <a href="../logout.php" class="text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</a>

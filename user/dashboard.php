@@ -1,17 +1,39 @@
 <?php
 session_start();
+require "../config.php";
 
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
 header("Expires: 0");
 
-
-require "../config.php";
-
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
 }
+
+// Fetch latest role from DB
+$stmtRole = $conn->prepare("SELECT role FROM users WHERE id = ?");
+$stmtRole->bind_param("i", $_SESSION['user_id']);
+$stmtRole->execute();
+$stmtRole->bind_result($role);
+if ($stmtRole->fetch()) {
+    $_SESSION['role'] = $role; // update session with latest role
+} else {
+    session_unset();
+    session_destroy();
+    echo "<script>alert('Your account no longer exists. Contact admin.'); 
+          window.location='../login.php';</script>";
+    exit();
+}
+$stmtRole->close();
+
+// If role is Admin, redirect to admin dashboard
+if ($_SESSION['role'] === 'Admin') {
+    header("Location: ../admin/admin_dashboard.php");
+    exit();
+}
+
+
 
 $fullName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 $fullName = $fullName ?: "User";

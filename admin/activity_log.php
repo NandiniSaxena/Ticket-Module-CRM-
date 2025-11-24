@@ -2,10 +2,49 @@
 session_start();
 require "../config.php";
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
-    header("Location: login.php");
+// Disable caching
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// Check if logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: ../login.php");
     exit();
 }
+
+// Fetch latest user info from DB
+$stmt = $conn->prepare("SELECT first_name, last_name, email, role FROM users WHERE id = ?");
+$stmt->bind_param("i", $_SESSION['user_id']);
+$stmt->execute();
+$stmt->store_result();
+
+if ($stmt->num_rows === 0) {
+    // User deleted
+    session_unset();
+    session_destroy();
+    header("Location: ../login.php");
+    exit();
+}
+
+$stmt->bind_result($first_name, $last_name, $email, $role);
+$stmt->fetch();
+
+// Redirect based on current role
+if ($role !== 'Admin') {
+    // If role changed from Admin -> User
+    header("Location: ../user/dashboard.php");
+    exit();
+}
+
+// Update session values to latest DB info
+$_SESSION['first_name'] = $first_name;
+$_SESSION['last_name'] = $last_name;
+$_SESSION['email'] = $email;
+$_SESSION['role'] = $role;
+
+$stmt->close();
+
 
 $adminName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 $adminEmail = $_SESSION['email'];
@@ -132,7 +171,7 @@ usort($activities, function($a, $b) {
     <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
 
     <div class="section-title">System</div>
-    <a href="settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
+    <!--<a href="settings.php"><i class="bi bi-gear me-2"></i> Settings</a>-->
     <a href="activity_log.php" class="active"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
     <a href="admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
     <a href="../logout.php" class="text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</a>

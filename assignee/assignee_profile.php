@@ -3,7 +3,7 @@ session_start();
 require "../config.php";
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Assignee') {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit();
 }
 
@@ -19,40 +19,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'];
     $confirm_password = $_POST['confirm_password'];
 
-    if ($password !== $confirm_password) {
-        $message = '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> Passwords do not match!</div>';
-    } elseif (!empty($password) && strlen($password) < 6) {
-        $message = '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> Password must be at least 6 characters!</div>';
-    } else {
-        $update_query = "UPDATE users SET first_name = ?, last_name = ?, email = ?";
-        $params = [$first_name, $last_name, $email];
-        $types = "sss";
+    /* ---------------------------
+       EMAIL ALREADY EXIST CHECK
+    ----------------------------*/
+    $emailCheck = $conn->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
+    $emailCheck->bind_param("si", $email, $assignee_id);
+    $emailCheck->execute();
+    $emailCheck->store_result();
 
-        if (!empty($password)) {
-            $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-            $update_query .= ", password = ?";
-            $params[] = $hashed_password;
-            $types .= "s";
-        }
-
-        $update_query .= " WHERE id = ? AND role = 'Assignee'";
-        $params[] = $assignee_id;
-        $types .= "i";
-
-        $stmt = $conn->prepare($update_query);
-        $stmt->bind_param($types, ...$params);
-
-        if ($stmt->execute()) {
-            $_SESSION['first_name'] = $first_name;
-            $_SESSION['last_name'] = $last_name;
-            $_SESSION['email'] = $email;
-            $assigneeName = trim($first_name . " " . $last_name);
-            $message = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Profile updated successfully!</div>';
+    if ($emailCheck->num_rows > 0) {
+        $message = '<div class="alert alert-danger"><i class="bi bi-exclamation-circle"></i> This email is already registered!</div>';
+    } 
+    else {
+        /* ---------------------------
+           PASSWORD VALIDATION
+        ----------------------------*/
+        if ($password !== $confirm_password) {
+            $message = '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> Passwords do not match!</div>';
+        } elseif (!empty($password) && strlen($password) < 6) {
+            $message = '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> Password must be at least 6 characters!</div>';
         } else {
-            $message = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Error updating profile.</div>';
+            /* ---------------------------
+               PROFILE UPDATE QUERY
+            ----------------------------*/
+            $update_query = "UPDATE users SET first_name = ?, last_name = ?, email = ?";
+            $params = [$first_name, $last_name, $email];
+            $types = "sss";
+
+            if (!empty($password)) {
+                $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+                $update_query .= ", password = ?";
+                $params[] = $hashed_password;
+                $types .= "s";
+            }
+
+            $update_query .= " WHERE id = ? AND role = 'Assignee'";
+            $params[] = $assignee_id;
+            $types .= "i";
+
+            $stmt = $conn->prepare($update_query);
+
+            // Correct bind_param for dynamic params
+            $bind_names[] = $types;
+            for ($i = 0; $i < count($params); $i++) {
+                $bind_name = 'bind' . $i;
+                $$bind_name = $params[$i];
+                $bind_names[] = &$$bind_name;
+            }
+            call_user_func_array([$stmt, 'bind_param'], $bind_names);
+
+            if ($stmt->execute()) {
+                $_SESSION['first_name'] = $first_name;
+                $_SESSION['last_name'] = $last_name;
+                $_SESSION['email'] = $email;
+                $assigneeName = trim($first_name . " " . $last_name);
+
+                $message = '<div class="alert alert-success"><i class="bi bi-check-circle"></i> Profile updated successfully!</div>';
+            } else {
+                $message = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> Error updating profile.</div>';
+            }
+
+            $stmt->close();
         }
-        $stmt->close();
     }
+
+    $emailCheck->close();
 }
 
 // Fetch current user data
@@ -62,12 +93,14 @@ $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
+// Ticket counts
 $total_my_tickets   = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND deleted_at IS NULL")->fetch_row()[0];
 $inprogress_tickets = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'inprogress' AND deleted_at IS NULL")->fetch_row()[0];
 $pending_tickets    = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'pending' AND deleted_at IS NULL")->fetch_row()[0];
 $onhold_tickets     = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'onhold' AND deleted_at IS NULL")->fetch_row()[0];
 $completed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_id = $assignee_id AND status = 'completed' AND deleted_at IS NULL")->fetch_row()[0];
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -153,9 +186,8 @@ $completed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_
     <a href="assignee_pending.php"><i class="bi bi-clock me-2"></i> Pending (<?= $pending_tickets ?>)</a>
     <a href="assignee_onhold.php"><i class="bi bi-pause-circle me-2"></i> On Hold (<?= $onhold_tickets ?>)</a>
     <a href="assignee_completed.php"><i class="bi bi-check2-circle me-2"></i> Completed (<?= $completed_tickets ?>)</a>
-    <a href="assignee_profile.php" class="active"><i class="bi bi-person-circle me-2"></i> My Profile</a>
     <a href="../logout.php" class="text-warning"><i class="bi bi-box-arrow-right me-2"></i> Logout</a>
-</div>
+    </div>
 
 <div class="topbar">
     <div><strong>Agent / My Profile</strong></div>
@@ -212,7 +244,6 @@ $completed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_
                             <input type="password" name="confirm_password" class="form-control" placeholder="••••••••">
                         </div>
                     </div>
-
                     <div class="text-center mt-4">
                         <button type="submit" class="btn btn-save text-white">
                             <i class="bi bi-check2-circle me-2"></i> Save Changes

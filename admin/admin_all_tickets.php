@@ -1,5 +1,11 @@
 <?php
 session_start();
+
+// PREVENT BACK BUTTON AFTER LOGOUT (keeps behavior consistent with earlier changes you applied)
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Cache-Control: post-check=0, pre-check=0", false);
+header("Pragma: no-cache");
+
 require "../config.php";
 
 $base_path = '/';
@@ -9,7 +15,7 @@ if (dirname($_SERVER['SCRIPT_NAME']) !== '/') {
 define('BASE_PATH', $base_path);
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit();
 }
 
@@ -19,6 +25,11 @@ $admin_id = $_SESSION['user_id']; // Admin is the requester
 
 $success = $error = "";
 
+/*
+ * Handle Create Ticket
+ * - block if the same admin already has a ticket where subject OR description
+ *   partially matches (case-insensitive).
+ */
 if ($_POST && isset($_POST['add_ticket'])) {
     $subject = trim($_POST['subject']);
     $description = trim($_POST['description']);
@@ -30,18 +41,43 @@ if ($_POST && isset($_POST['add_ticket'])) {
     } elseif (!in_array($priority, ['low', 'medium', 'high'])) {
         $error = "Invalid priority.";
     } else {
-        $stmt = $conn->prepare("INSERT INTO tickets (subject, description, priority, team, requester_id, created_at) VALUES (?, ?, ?, ?, ?, NOW())");
-        $stmt->bind_param("ssssi", $subject, $description, $priority, $team, $admin_id);
-        if ($stmt->execute()) {
-            $success = "New ticket created successfully!";
+        // partial-match duplicate check for same admin
+        $dupCheckSql = "
+            SELECT id FROM tickets
+            WHERE requester_id = ?
+              AND deleted_at IS NULL
+              AND (
+                    LOWER(subject) LIKE ?
+                 OR LOWER(description) LIKE ?
+              ) LIMIT 1
+        ";
+        $dup = $conn->prepare($dupCheckSql);
+        $likeSub = '%' . mb_strtolower($subject, 'UTF-8') . '%';
+        $likeDesc = '%' . mb_strtolower($description, 'UTF-8') . '%';
+        $dup->bind_param("iss", $admin_id, $likeSub, $likeDesc);
+        $dup->execute();
+        $dup->store_result();
+
+        if ($dup->num_rows > 0) {
+            $error = "A ticket with a similar subject or description already exists.";
+            $dup->close();
         } else {
-            $error = "Failed to create ticket.";
+            $dup->close();
+            $stmt = $conn->prepare("INSERT INTO tickets (subject, description, priority, team, requester_id, created_at) VALUES (?, ?, ?, ?, ?, NOW())");
+            $stmt->bind_param("ssssi", $subject, $description, $priority, $team, $admin_id);
+            if ($stmt->execute()) {
+                $success = "New ticket created successfully!";
+            } else {
+                $error = "Failed to create ticket.";
+            }
+            $stmt->close();
         }
-        $stmt->close();
     }
 }
 
-// Handle Unassign Ticket
+/*
+ * Handle Unassign Ticket
+ */
 if (isset($_POST['unassign_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $check = $conn->prepare("SELECT assignee_id FROM tickets WHERE id = ? AND deleted_at IS NULL");
@@ -64,7 +100,9 @@ if (isset($_POST['unassign_ticket'])) {
     $check->close();
 }
 
-// Handle Delete Ticket
+/*
+ * Handle Delete Ticket (soft delete)
+ */
 if (isset($_POST['delete_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $stmt = $conn->prepare("UPDATE tickets SET deleted_at = NOW() WHERE id = ?");
@@ -73,7 +111,11 @@ if (isset($_POST['delete_ticket'])) {
     $success = "Ticket deleted successfully!";
 }
 
-// Handle Edit Ticket
+/*
+ * Handle Edit Ticket
+ * - block update if the same admin already has another ticket where subject OR description
+ *   partially matches (case-insensitive), excluding the current ticket.
+ */
 if (isset($_POST['edit_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $subject = trim($_POST['subject']);
@@ -81,14 +123,55 @@ if (isset($_POST['edit_ticket'])) {
     $priority = $_POST['priority'];
     $team = !empty($_POST['team']) ? trim($_POST['team']) : NULL;
 
-    $stmt = $conn->prepare("UPDATE tickets SET subject = ?, description = ?, priority = ?, team = ?, assignee_id = NULL WHERE id = ?");
-    $stmt->bind_param("ssssi", $subject, $description, $priority, $team, $ticket_id);
-    $stmt->execute();
-    $success = "Ticket updated successfully!";
+    if (empty($subject) || empty($description)) {
+        $error = "Subject and description are required.";
+    } elseif (!in_array($priority, ['low', 'medium', 'high'])) {
+        $error = "Invalid priority.";
+    } else {
+        // partial-match duplicate check for same admin excluding current ticket
+        $dupEditSql = "
+            SELECT id FROM tickets
+            WHERE requester_id = ?
+              AND deleted_at IS NULL
+              AND id != ?
+              AND (
+                    LOWER(subject) LIKE ?
+                 OR LOWER(description) LIKE ?
+              ) LIMIT 1
+        ";
+        $dupEdit = $conn->prepare($dupEditSql);
+        $likeSubE = '%' . mb_strtolower($subject, 'UTF-8') . '%';
+        $likeDescE = '%' . mb_strtolower($description, 'UTF-8') . '%';
+        $dupEdit->bind_param("iiss", $admin_id, $ticket_id, $likeSubE, $likeDescE);
+        $dupEdit->execute();
+        $dupEdit->store_result();
+
+        if ($dupEdit->num_rows > 0) {
+            $error = "A ticket with a similar subject or description already exists.";
+            $dupEdit->close();
+        } else {
+            $dupEdit->close();
+            $stmt = $conn->prepare("UPDATE tickets SET subject = ?, description = ?, priority = ?, team = ?, assignee_id = NULL WHERE id = ?");
+            $stmt->bind_param("ssssi", $subject, $description, $priority, $team, $ticket_id);
+            $stmt->execute();
+            $success = "Ticket updated successfully!";
+            $stmt->close();
+        }
+    }
 }
 
-// Fetch all tickets
-$stmt = $conn->prepare("
+/*
+ * Search filter (Option B: small search box next to Create Ticket button)
+ * - Use GET parameter 'q' (already placed in the top-right)
+ */
+$q = trim($_GET['q'] ?? '');
+$q_param = '%' . mb_strtolower($q, 'UTF-8') . '%'; // for LIKE comparisons
+
+/*
+ * Fetch all tickets with optional search filtering.
+ * Searching by subject, description, requester name, assignee name.
+ */
+$sql = "
     SELECT t.id, t.subject, t.description, t.priority, t.team, t.created_at, t.assignee_id,
            u1.first_name AS req_first, u1.last_name AS req_last,
            u2.first_name AS ass_first, u2.last_name AS ass_last
@@ -96,8 +179,61 @@ $stmt = $conn->prepare("
     LEFT JOIN users u1 ON t.requester_id = u1.id
     LEFT JOIN users u2 ON t.assignee_id = u2.id
     WHERE t.deleted_at IS NULL
-    ORDER BY t.created_at DESC
-");
+";
+
+$params = [];
+$types = "";
+
+// append search condition if q provided
+if ($q !== '') {
+    $sql .= " AND (
+                LOWER(t.subject) LIKE ?
+             OR LOWER(t.description) LIKE ?
+             OR LOWER(CONCAT(u1.first_name, ' ', u1.last_name)) LIKE ?
+             OR LOWER(CONCAT(u2.first_name, ' ', u2.last_name)) LIKE ?
+           )";
+    $types .= "ssss";
+    // add four same pattern params
+    $params[] = $q_param;
+    $params[] = $q_param;
+    $params[] = $q_param;
+    $params[] = $q_param;
+}
+
+$sql .= " ORDER BY t.created_at DESC";
+
+$stmt = $conn->prepare($sql);
+if ($q !== '') {
+    // dynamic bind
+    $bind_names[] = $types;
+    // create references
+    $bind_params = [];
+    $bind_params[] = $types;
+    foreach ($params as $k => $v) {
+        $bind_params[] = $v;
+    }
+    // use call_user_func_array to bind dynamic params
+    $tmp = [];
+    $tmp[] = $types;
+    foreach ($params as $i => $pval) {
+        $tmp[] = $pval;
+    }
+    // bind_param requires references
+    $refArr = [];
+    $refArr[] = & $types;
+    foreach ($params as $k => $v) {
+        $refArr[] = & $params[$k];
+    }
+    // simpler approach: call bind_param with unpacking using dot operator isn't available for mysqli, so:
+    // create a call_user_func_array
+    $bind_names = [];
+    $bind_names[] = $types;
+    for ($i = 0; $i < count($params); $i++) {
+        $bind_names[] = & $params[$i];
+    }
+    call_user_func_array([$stmt, 'bind_param'], $bind_names);
+}
+
 $stmt->execute();
 $tickets = $stmt->get_result();
 ?>
@@ -119,6 +255,9 @@ $tickets = $stmt->get_result();
         .topbar { height: 60px; background: #fff; margin-left: 250px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 250px); z-index: 999; }
         .content { margin-left: 260px; padding: 90px 30px 30px; }
         .badge-unassigned { background: #6c757d; }
+        /* small search form style */
+        .search-form { display:inline-block; margin-right:10px; }
+        .search-input { width: 220px; display: inline-block; vertical-align: middle; }
     </style>
 </head>
 <body>
@@ -134,7 +273,7 @@ $tickets = $stmt->get_result();
     <a href="<?= BASE_PATH ?>manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
     <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
     <div class="section-title">System</div>
-    <a href="<?= BASE_PATH ?>settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
+    <!--<a href="<?= BASE_PATH ?>settings.php"><i class="bi bi-gear me-2"></i> Settings</a>-->
     <a href="<?= BASE_PATH ?>activity_log.php"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
     <a href="<?= BASE_PATH ?>admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
     <a href="<?= BASE_PATH ?>../logout.php" class="text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</a>
@@ -164,9 +303,14 @@ $tickets = $stmt->get_result();
 <div class="content">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>All Tickets (<?= $tickets->num_rows ?>)</h2>
-        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addTicketModal">
-            <i class="bi bi-plus-circle"></i> Create Ticket
-        </button>
+
+        <div class="d-flex align-items-center">
+            
+
+            <button type="button" class="btn btn-success ms-2" data-bs-toggle="modal" data-bs-target="#addTicketModal">
+                <i class="bi bi-plus-circle"></i> Create Ticket
+            </button>
+        </div>
     </div>
 
     <?php if ($success): ?>

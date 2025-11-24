@@ -8,9 +8,9 @@ if (dirname($_SERVER['SCRIPT_NAME']) !== '/') {
 }
 define('BASE_PATH', $base_path);
 
-// Security
+// Security: require admin
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
-    header("Location: " . BASE_PATH . "login.php");
+    header("Location: " . BASE_PATH . "../login.php");
     exit();
 }
 
@@ -23,20 +23,33 @@ if ($_POST && isset($_POST['add_user'])) {
     $email = trim($_POST['email']);
     $pass = $_POST['password'] ?: bin2hex(random_bytes(8));
 
+    // Basic validation
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Invalid email address.";
     } elseif (strlen($pass) < 6) {
         $error = "Password must be at least 6 characters.";
     } else {
-        $hashed = password_hash($pass, PASSWORD_DEFAULT);
-        $stmt = $conn->prepare("INSERT INTO users (first_name, last_name, email, password, role, created_at) VALUES (?, ?, ?, ?, 'User', NOW())");
-        $stmt->bind_param("ssss", $first, $last, $email, $hashed);
-        if ($stmt->execute()) {
-            $success = "User <strong>$first $last</strong> added!<br>Email: <strong>$email</strong><br>Password: <strong>$pass</strong>";
-        } else {
+        // Check for existing email
+        $check = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        $check->bind_param("s", $email);
+        $check->execute();
+        $check->store_result();
+        if ($check->num_rows > 0) {
             $error = "Email already exists.";
+            $check->close();
+        } else {
+            $check->close();
+            $hashed = password_hash($pass, PASSWORD_DEFAULT);
+            $stmt = $conn->prepare("INSERT INTO users (first_name, last_name, email, password, role, created_at) VALUES (?, ?, ?, ?, 'User', NOW())");
+            $stmt->bind_param("ssss", $first, $last, $email, $hashed);
+            if ($stmt->execute()) {
+                $success = "User <strong>" . htmlspecialchars($first) . " " . htmlspecialchars($last) . "</strong> added!<br>Email: <strong>" . htmlspecialchars($email) . "</strong><br>Password: <strong>" . htmlspecialchars($pass) . "</strong>";
+            } else {
+                // fallback message
+                $error = "Failed to add user. Please try again.";
+            }
+            $stmt->close();
         }
-        $stmt->close();
     }
 }
 
@@ -47,14 +60,30 @@ if ($_POST && isset($_POST['edit_user'])) {
     $last = trim($_POST['last_name']);
     $email = trim($_POST['email']);
 
-    $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ? WHERE id = ?");
-    $stmt->bind_param("sssi", $first, $last, $email, $user_id);
-    if ($stmt->execute()) {
-        $success = "User updated successfully!";
+    // Basic validation
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = "Invalid email address.";
     } else {
-        $error = "Failed to update user.";
+        // Check if this email is used by another user
+        $check = $conn->prepare("SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1");
+        $check->bind_param("si", $email, $user_id);
+        $check->execute();
+        $check->store_result();
+        if ($check->num_rows > 0) {
+            $error = "Email already exists for another user.";
+            $check->close();
+        } else {
+            $check->close();
+            $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ? WHERE id = ?");
+            $stmt->bind_param("sssi", $first, $last, $email, $user_id);
+            if ($stmt->execute()) {
+                $success = "User updated successfully!";
+            } else {
+                $error = "Failed to update user.";
+            }
+            $stmt->close();
+        }
     }
-    $stmt->close();
 }
 
 // Handle Change Password
@@ -77,23 +106,39 @@ if ($_POST && isset($_POST['change_password'])) {
 }
 
 // Handle Delete User
+// Handle Delete User
 if ($_POST && isset($_POST['delete_user'])) {
     $user_id = (int)$_POST['user_id'];
+
     if ($user_id == $_SESSION['user_id']) {
         $error = "You cannot delete yourself!";
     } else {
+
+        // ----------------------------------------
+        // 1️⃣ DELETE ALL TICKETS CREATED BY USER
+        // ----------------------------------------
+        $del = $conn->prepare("DELETE FROM tickets WHERE requester_id = ?");
+        $del->bind_param("i", $user_id);
+        $del->execute();
+        $del->close();
+        // ----------------------------------------
+
+        // 2️⃣ NOW DELETE USER
         $stmt = $conn->prepare("DELETE FROM users WHERE id = ? AND role = 'User'");
         $stmt->bind_param("i", $user_id);
+
         if ($stmt->execute() && $stmt->affected_rows > 0) {
-            $success = "User deleted successfully.";
+            $success = "User & all their tickets deleted successfully.";
         } else {
             $error = "Cannot delete admin or user not found.";
         }
+
         $stmt->close();
     }
 }
 
-// Fetch all normal users
+
+// Fetch all normal users with ticket counts
 $stmt = $conn->prepare("
     SELECT u.id, u.first_name, u.last_name, u.email, u.created_at,
            COUNT(t.id) as total_tickets
@@ -141,7 +186,7 @@ $adminEmail = $_SESSION['email'];
     <a href="<?= BASE_PATH ?>manage_assignees.php"><i class="bi bi-person-badge me-2"></i> All Assignees</a>
     <a href="manage_admins.php"><i class="bi bi-shield-shaded me-2"></i> Manage Administrator</a>
     <div class="section-title">System</div>
-    <a href="<?= BASE_PATH ?>settings.php"><i class="bi bi-gear me-2"></i> Settings</a>
+    <!--<a href="<?= BASE_PATH ?>settings.php"><i class="bi bi-gear me-2"></i> Settings</a>-->
     <a href="<?= BASE_PATH ?>activity_log.php"><i class="bi bi-clock-history me-2"></i> Activity Log</a>
     <a href="<?= BASE_PATH ?>admin_profile.php"><i class="bi bi-person me-2"></i> My Profile</a>
     <a href="<?= BASE_PATH ?>../logout.php" class="text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</a>
@@ -354,4 +399,8 @@ $adminEmail = $_SESSION['email'];
 </body>
 </html>
 
-<?php $stmt->close(); $conn->close(); ?>
+<?php
+// close result and connection
+$stmt->close();
+$conn->close();
+?>

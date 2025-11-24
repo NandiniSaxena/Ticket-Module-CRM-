@@ -2,8 +2,34 @@
 session_start();
 require "../config.php";
 
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
 if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
+    header("Location: ../login.php");
+    exit();
+}
+
+// Fetch latest role from DB
+$stmtRole = $conn->prepare("SELECT role FROM users WHERE id = ?");
+$stmtRole->bind_param("i", $_SESSION['user_id']);
+$stmtRole->execute();
+$stmtRole->bind_result($role);
+if ($stmtRole->fetch()) {
+    $_SESSION['role'] = $role; // update session with latest role
+} else {
+    session_unset();
+    session_destroy();
+    echo "<script>alert('Your account no longer exists. Contact admin.'); 
+          window.location='../login.php';</script>";
+    exit();
+}
+$stmtRole->close();
+
+// If role is Admin, redirect to admin dashboard
+if ($_SESSION['role'] === 'Admin') {
+    header("Location: ../admin/admin_dashboard.php");
     exit();
 }
 
@@ -18,21 +44,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($subject) || empty($description)) {
         $error = "Subject and description are required!";
-    } else {
-        $stmt = $conn->prepare("INSERT INTO tickets (subject, description, priority, team, requester_id, status, created_at) 
-                                VALUES (?, ?, ?, ?, ?, 'open', NOW())");
-        $stmt->bind_param("ssssi", $subject, $description, $priority, $team, $_SESSION['user_id']);
+    } 
+    else {
 
-        if ($stmt->execute()) {
-            $ticket_id = $conn->insert_id;
-            $success = "Ticket created successfully! ID: #$ticket_id";
+       
+        $check = $conn->prepare("
+            SELECT id FROM tickets 
+            WHERE requester_id = ? 
+            AND (subject = ? OR description = ?)
+        ");
+        $check->bind_param("iss", $_SESSION['user_id'], $subject, $description);
+        $check->execute();
+        $check->store_result();
+
+        if ($check->num_rows > 0) {
+            $error = "You have already submitted a ticket with this Subject or Description. Please use a different one.";
         } else {
-            $error = "Failed to create ticket. Try again.";
+          
+            $stmt = $conn->prepare("INSERT INTO tickets (subject, description, priority, team, requester_id, status, created_at) 
+                                    VALUES (?, ?, ?, ?, ?, 'open', NOW())");
+            $stmt->bind_param("ssssi", $subject, $description, $priority, $team, $_SESSION['user_id']);
+
+            if ($stmt->execute()) {
+                $ticket_id = $conn->insert_id;
+                $success = "Ticket created successfully! ID: #$ticket_id";
+            } else {
+                $error = "Failed to create ticket. Try again.";
+            }
+            $stmt->close();
         }
-        $stmt->close();
+        $check->close();
     }
 }
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">

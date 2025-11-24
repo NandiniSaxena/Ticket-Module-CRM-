@@ -2,10 +2,38 @@
 session_start();
 require "../config.php";
 
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Pragma: no-cache");
+header("Expires: 0");
+
 if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit();
 }
+
+// Fetch latest role from DB
+$stmtRole = $conn->prepare("SELECT role FROM users WHERE id = ?");
+$stmtRole->bind_param("i", $_SESSION['user_id']);
+$stmtRole->execute();
+$stmtRole->bind_result($role);
+if ($stmtRole->fetch()) {
+    $_SESSION['role'] = $role; // update session with latest role
+} else {
+    session_unset();
+    session_destroy();
+    echo "<script>alert('Your account no longer exists. Contact admin.'); 
+          window.location='../login.php';</script>";
+    exit();
+}
+$stmtRole->close();
+
+// If role is Admin, redirect to admin dashboard
+if ($_SESSION['role'] === 'Admin') {
+    header("Location: ../admin/admin_dashboard.php");
+    exit();
+}
+
+
 
 $fullName = trim($_SESSION['first_name'] . " " . $_SESSION['last_name']);
 $email    = $_SESSION['email'];
@@ -13,7 +41,9 @@ $user_id  = $_SESSION['user_id'];
 
 $success = $error = "";
 
-// Handle Edit Ticket
+// -------------------------------------------------------
+// 🔧 HANDLE EDIT TICKET (with duplicate subject/description check)
+// -------------------------------------------------------
 if ($_POST && isset($_POST['edit_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $subject = trim($_POST['subject']);
@@ -25,22 +55,49 @@ if ($_POST && isset($_POST['edit_ticket'])) {
     } elseif (!in_array($priority, ['low', 'medium', 'high'])) {
         $error = "Invalid priority.";
     } else {
-        $stmt = $conn->prepare("UPDATE tickets SET subject = ?, description = ?, priority = ? WHERE id = ? AND requester_id = ?");
-        $stmt->bind_param("sssii", $subject, $description, $priority, $ticket_id, $user_id);
-        if ($stmt->execute()) {
-            $success = "Ticket updated successfully!";
+
+        // ⭐ NEW VALIDATION: Prevent same user from using same subject or description in another ticket
+        $check = $conn->prepare("
+            SELECT id FROM tickets 
+            WHERE requester_id = ? 
+              AND id != ? 
+              AND (subject = ? OR description = ?)
+              AND deleted_at IS NULL
+        ");
+        $check->bind_param("iiss", $user_id, $ticket_id, $subject, $description);
+        $check->execute();
+        $check->store_result();
+
+        if ($check->num_rows > 0) {
+            $error = "You already have another ticket with this Subject or Description.";
         } else {
-            $error = "Failed to update ticket.";
+            // No duplicates → update ticket
+            $stmt = $conn->prepare("UPDATE tickets 
+                SET subject = ?, description = ?, priority = ? 
+                WHERE id = ? AND requester_id = ?");
+            $stmt->bind_param("sssii", $subject, $description, $priority, $ticket_id, $user_id);
+
+            if ($stmt->execute()) {
+                $success = "Ticket updated successfully!";
+            } else {
+                $error = "Failed to update ticket.";
+            }
+
+            $stmt->close();
         }
-        $stmt->close();
+
+        $check->close();
     }
 }
 
-// Handle Delete Ticket
+// -------------------------------------------------------
+// HANDLE DELETE TICKET
+// -------------------------------------------------------
 if ($_POST && isset($_POST['delete_ticket'])) {
     $ticket_id = (int)$_POST['ticket_id'];
     $stmt = $conn->prepare("UPDATE tickets SET deleted_at = NOW() WHERE id = ? AND requester_id = ?");
     $stmt->bind_param("ii", $ticket_id, $user_id);
+
     if ($stmt->execute()) {
         $success = "Ticket deleted successfully.";
     } else {
@@ -49,7 +106,9 @@ if ($_POST && isset($_POST['delete_ticket'])) {
     $stmt->close();
 }
 
-// Fetch user's tickets
+// -------------------------------------------------------
+// FETCH USER TICKETS
+// -------------------------------------------------------
 $stmt = $conn->prepare("
     SELECT id, subject, description, status, priority, team, created_at 
     FROM tickets 
@@ -88,7 +147,6 @@ $result = $stmt->get_result();
             border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 230px); z-index: 999;
         }
         .content { margin-left: 240px; padding: 90px 30px 30px; }
-
         .status-btn {
             padding: 6px 16px; border-radius: 50px; font-size: 13px; font-weight: 600;
             pointer-events: none;
@@ -114,15 +172,15 @@ $result = $stmt->get_result();
 <div class="topbar">
     <div><strong>My Tickets</strong></div>
     <div class="d-flex align-items-center">
-        <span class="fw-bold me-3"><?php echo htmlspecialchars($fullName); ?></span>
+        <span class="fw-bold me-3"><?= htmlspecialchars($fullName); ?></span>
         <div class="dropdown">
             <button class="btn btn-link text-dark" data-bs-toggle="dropdown">
                 <i class="bi bi-person-circle fs-3"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li class="dropdown-header text-center">
-                    <div class="fw-bold"><?php echo htmlspecialchars($fullName); ?></div>
-                    <small><?php echo htmlspecialchars($email); ?></small>
+                    <div class="fw-bold"><?= htmlspecialchars($fullName); ?></div>
+                    <small><?= htmlspecialchars($email); ?></small>
                 </li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="profile.php">My Profile</a></li>
@@ -143,6 +201,7 @@ $result = $stmt->get_result();
             <?= $success ?> <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
+
     <?php if ($error): ?>
         <div class="alert alert-danger alert-dismissible fade show">
             <?= $error ?> <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -166,132 +225,141 @@ $result = $stmt->get_result();
                         </tr>
                     </thead>
                     <tbody>
-                        <?php 
-                        $serial = 1;
-                        while ($row = $result->fetch_assoc()): 
-                        ?>
-                        <tr>
-                            <td><strong><?= $serial++ ?></strong></td>
-                            <td>
-                                <a href="#" class="text-decoration-none text-dark" data-bs-toggle="modal" data-bs-target="#viewModal<?= $row['id'] ?>">
-                                    <?= htmlspecialchars($row['subject']) ?>
-                                </a>
-                            </td>
-                            <td>
-                                <span class="text-<?= $row['priority']=='high'?'danger':($row['priority']=='medium'?'warning':'success') ?> fw-bold">
-                                    <?= ucfirst($row['priority']) ?>
-                                </span>
-                            </td>
-                            <td><?= htmlspecialchars($row['team']) ?></td>
-                            <td>
-                                <span class="status-btn status-<?= $row['status'] ?>">
-                                    <?= $row['status']=='inprogress'?'In Progress':($row['status']=='onhold'?'On Hold':ucfirst($row['status'])) ?>
-                                </span>
-                            </td>
-                            <td><?= date("d M Y", strtotime($row['created_at'])) ?></td>
-                            <td>
-                                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal<?= $row['id'] ?>">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal<?= $row['id'] ?>">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </td>
-                        </tr>
 
-                      
-                        <div class="modal fade" id="viewModal<?= $row['id'] ?>" tabindex="-1">
-                            <div class="modal-dialog modal-lg">
-                                <div class="modal-content">
-                                    <div class="modal-header bg-primary text-white">
-                                        <h5 class="modal-title">Ticket #<?= $row['id'] ?> - <?= htmlspecialchars($row['subject']) ?></h5>
-                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <p><strong>Description:</strong></p>
-                                        <div class="bg-light p-3 rounded mb-3">
-                                            <?= nl2br(htmlspecialchars($row['description'])) ?>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <p><strong>Priority:</strong> <span class="text-<?= $row['priority']=='high'?'danger':($row['priority']=='medium'?'warning':'success') ?>"><?= ucfirst($row['priority']) ?></span></p>
-                                                <p><strong>Team:</strong> <?= htmlspecialchars($row['team']) ?></p>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <p><strong>Status:</strong> 
-                                                    <span class="status-btn status-<?= $row['status'] ?>">
-                                                        <?= $row['status']=='inprogress'?'In Progress':($row['status']=='onhold'?'On Hold':ucfirst($row['status'])) ?>
-                                                    </span>
-                                                </p>
-                                                <p><strong>Created:</strong> <?= date("d M Y, h:i A", strtotime($row['created_at'])) ?></p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+<?php
+$serial = 1;
+while ($row = $result->fetch_assoc()):
+?>
 
-                        <div class="modal fade" id="editModal<?= $row['id'] ?>" tabindex="-1">
-                            <div class="modal-dialog modal-lg">
-                                <form method="POST">
-                                    <div class="modal-content">
-                                        <div class="modal-header bg-warning text-dark">
-                                            <h5 class="modal-title"><i class="bi bi-pencil"></i> Edit Ticket #<?= $row['id'] ?></h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <input type="hidden" name="ticket_id" value="<?= $row['id'] ?>">
-                                            <div class="mb-3">
-                                                <label class="form-label">Subject</label>
-                                                <input type="text" name="subject" class="form-control" value="<?= htmlspecialchars($row['subject']) ?>" required>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Description</label>
-                                                <textarea name="description" class="form-control" rows="6" required><?= htmlspecialchars($row['description']) ?></textarea>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Priority</label>
-                                                <select name="priority" class="form-select">
-                                                    <option value="low" <?= $row['priority']=='low'?'selected':'' ?>>Low</option>
-                                                    <option value="medium" <?= $row['priority']=='medium'?'selected':'' ?>>Medium</option>
-                                                    <option value="high" <?= $row['priority']=='high'?'selected':'' ?>>High</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="submit" name="edit_ticket" class="btn btn-warning">Save Changes</button>
-                                        </div>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
+<tr>
+    <td><strong><?= $serial++ ?></strong></td>
+    <td>
+        <a href="#" class="text-decoration-none text-dark" data-bs-toggle="modal" data-bs-target="#viewModal<?= $row['id'] ?>">
+            <?= htmlspecialchars($row['subject']) ?>
+        </a>
+    </td>
+    <td>
+        <span class="text-<?= $row['priority']=='high'?'danger':($row['priority']=='medium'?'warning':'success') ?> fw-bold">
+            <?= ucfirst($row['priority']) ?>
+        </span>
+    </td>
+    <td><?= htmlspecialchars($row['team']) ?></td>
+    <td>
+        <span class="status-btn status-<?= $row['status'] ?>">
+            <?= $row['status']=='inprogress'?'In Progress':($row['status']=='onhold'?'On Hold':ucfirst($row['status'])) ?>
+        </span>
+    </td>
+    <td><?= date("d M Y", strtotime($row['created_at'])) ?></td>
+    <td>
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal<?= $row['id'] ?>">
+            <i class="bi bi-pencil"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal<?= $row['id'] ?>">
+            <i class="bi bi-trash"></i>
+        </button>
+    </td>
+</tr>
 
-                        <div class="modal fade" id="deleteModal<?= $row['id'] ?>" tabindex="-1">
-                            <div class="modal-dialog">
-                                <form method="POST">
-                                    <div class="modal-content">
-                                        <div class="modal-header bg-danger text-white">
-                                            <h5 class="modal-title"><i class="bi bi-trash"></i> Delete Ticket</h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <input type="hidden" name="ticket_id" value="<?= $row['id'] ?>">
-                                            <p>Are you sure you want to delete this ticket?</p>
-                                            <p class="text-danger"><strong><?= htmlspecialchars($row['subject']) ?></strong></p>
-                                            <p class="text-muted small">This action cannot be undone.</p>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="submit" name="delete_ticket" class="btn btn-danger">Yes, Delete</button>
-                                        </div>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                        <?php endwhile; ?>
+<!-- VIEW MODAL -->
+<div class="modal fade" id="viewModal<?= $row['id'] ?>" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">Ticket #<?= $row['id'] ?> - <?= htmlspecialchars($row['subject']) ?></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Description:</strong></p>
+                <div class="bg-light p-3 rounded mb-3">
+                    <?= nl2br(htmlspecialchars($row['description'])) ?>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Priority:</strong> 
+                            <span class="text-<?= $row['priority']=='high'?'danger':($row['priority']=='medium'?'warning':'success') ?>">
+                                <?= ucfirst($row['priority']) ?>
+                            </span>
+                        </p>
+                        <p><strong>Team:</strong> <?= htmlspecialchars($row['team']) ?></p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Status:</strong> 
+                            <span class="status-btn status-<?= $row['status'] ?>">
+                                <?= $row['status']=='inprogress'?'In Progress':($row['status']=='onhold'?'On Hold':ucfirst($row['status'])) ?>
+                            </span>
+                        </p>
+                        <p><strong>Created:</strong> <?= date("d M Y, h:i A", strtotime($row['created_at'])) ?></p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal fade" id="editModal<?= $row['id'] ?>" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title"><i class="bi bi-pencil"></i> Edit Ticket #<?= $row['id'] ?></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="ticket_id" value="<?= $row['id'] ?>">
+                    <div class="mb-3">
+                        <label class="form-label">Subject</label>
+                        <input type="text" name="subject" class="form-control" value="<?= htmlspecialchars($row['subject']) ?>" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea name="description" class="form-control" rows="6" required><?= htmlspecialchars($row['description']) ?></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Priority</label>
+                        <select name="priority" class="form-select">
+                            <option value="low" <?= $row['priority']=='low'?'selected':'' ?>>Low</option>
+                            <option value="medium" <?= $row['priority']=='medium'?'selected':'' ?>>Medium</option>
+                            <option value="high" <?= $row['priority']=='high'?'selected':'' ?>>High</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" name="edit_ticket" class="btn btn-warning">Save Changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div class="modal fade" id="deleteModal<?= $row['id'] ?>" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title"><i class="bi bi-trash"></i> Delete Ticket</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="ticket_id" value="<?= $row['id'] ?>">
+                    <p>Are you sure you want to delete this ticket?</p>
+                    <p class="text-danger"><strong><?= htmlspecialchars($row['subject']) ?></strong></p>
+                    <p class="text-muted small">This action cannot be undone.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" name="delete_ticket" class="btn btn-danger">Yes, Delete</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php endwhile; ?>
                     </tbody>
                 </table>
             </div>
