@@ -95,8 +95,10 @@
     /* Buttons */
     .buttons { text-align: center; margin-top: 50px; }
     .btn { padding: 16px 38px; font-size: 20px; border-radius: 50px; text-decoration: none; margin: 0 15px; font-weight: 700; transition: 0.3s ease; }
-    .btn-register { background: #0d8b94; color: white; } .btn-register:hover { background: #094e53; }
-    .btn-login { background: #111; color: white; } .btn-login:hover { background: #0d8b94; }
+    .btn-register { background: #0d8b94; color: white; } 
+    .btn-register:hover { background: #094e53; }
+    .btn-login { background: #111; color: white; } 
+    .btn-login:hover { background: #0d8b94; }
 
     /* Footer */
     .footer { background: #0d4d56; color: white; padding: 50px; text-align: center; margin-top: 60px; border-radius: 0; }
@@ -107,6 +109,21 @@
         .hamburger { display: flex; }
         .hero h1 { font-size: 42px; }
         .hero p { font-size: 18px; }
+    }
+
+    /* FIX: Login & Register buttons overlapping in mobile */
+    @media (max-width: 768px) {
+        .buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .buttons .btn {
+            width: 100%;
+            display: block;
+            text-align: center;
+            margin: 0 auto;
+        }
     }
 
 </style>
@@ -180,5 +197,6 @@
 
 </body>
 </html>
+
 
 

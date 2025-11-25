@@ -16,7 +16,7 @@ if (ini_get("session.use_cookies")) {
     );
 }
 
-// Redirect to login
-header("Location: login.php");
+// Redirect to index page
+header("Location: index.php");
 exit();
 ?>

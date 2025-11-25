@@ -1,5 +1,5 @@
 <?php
-$host = "localhost";
+$host = "127.0.0.1:3308";
 $user = "root"; 
 $pass = ""; 
 $db   = "ticket_crm";  // database name

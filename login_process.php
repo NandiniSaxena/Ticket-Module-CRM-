@@ -2,7 +2,7 @@
 session_start();
 require "config.php"; // DB connection
 
-//  Admin account
+//  Admin account (auto-create if missing)
 $admin_email = "admin@gmail.com";
 $admin_password = "admin123";
 $admin_role = "Admin";
@@ -18,39 +18,42 @@ if ($stmt->num_rows == 0) {
     $first = "Super";
     $last  = "Admin";
 
-    $insert = $conn->prepare("INSERT INTO users (first_name, last_name, email, password, role) VALUES (?, ?, ?, ?, ?)");
+    $insert = $conn->prepare("INSERT INTO users (first_name, last_name, email, password, role) 
+                              VALUES (?, ?, ?, ?, ?)");
     $insert->bind_param("sssss", $first, $last, $admin_email, $hashed, $admin_role);
     $insert->execute();
     $insert->close();
 }
 $stmt->close();
 
-// Normal login
 if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     $email    = trim($_POST['email']);
     $password = trim($_POST['password']);
 
+    // Invalid email format
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        die("Invalid email format.");
+        echo "<script>alert('Invalid email format!'); window.history.back();</script>";
+        exit;
     }
 
+    // Check user exists
     $stmt = $conn->prepare("SELECT id, first_name, last_name, password, role FROM users WHERE email = ?");
     $stmt->bind_param("s", $email);
     $stmt->execute();
     $stmt->store_result();
 
     if ($stmt->num_rows == 0) {
-        echo "<script>alert('Email not registered!'); window.location='login.php';</script>";
+        echo "<script>alert('Email not registered!'); window.history.back();</script>";
         exit;
     }
 
     $stmt->bind_result($id, $first, $last, $hashed_password, $role);
     $stmt->fetch();
 
-    // Verify password
+    // Wrong Password
     if (!password_verify($password, $hashed_password)) {
-        echo "<script>alert('Incorrect password!'); window.location='login.php';</script>";
+        echo "<script>alert('Incorrect password!'); window.history.back();</script>";
         exit;
     }
 
@@ -61,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $_SESSION['email']       = $email;
     $_SESSION['role']        = $role;
 
-    // roles
+    // Role redirects
     if ($role === "Admin") {
         header("Location: admin/admin_dashboard.php");
     } elseif ($role === "Assignee") {
