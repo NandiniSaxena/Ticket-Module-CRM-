@@ -167,7 +167,6 @@
             <div class="input-box">
                 <input type="email" name="email" placeholder="Email address" required>
             </div>
-
             <div class="input-box">
                 <input type="password" name="password" placeholder="Password" required>
             </div>

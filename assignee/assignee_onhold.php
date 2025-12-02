@@ -95,6 +95,29 @@ $tickets = $stmt->get_result();
         .topbar { height: 60px; background: #fff; margin-left: 250px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid #dcdcdc; position: fixed; width: calc(100% - 250px); z-index: 999; }
         .content { margin-left: 260px; padding: 90px 30px 30px; }
         .modal-header { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .wrap-100 {
+    max-width: 100px;
+    white-space: normal !important;
+    word-wrap: break-word;
+}
+
+.wrap-200 {
+    max-width: 200px;
+    white-space: normal !important;
+    word-wrap: break-word;
+}
+.modal-title {
+     white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    max-width: 90%;
+}
+
+.modal-wrap-200 {
+    max-width: 800px;
+    white-space: normal !important;
+    word-wrap: break-word;}
+    
     </style>
 </head>
 <body>
@@ -137,6 +160,7 @@ $tickets = $stmt->get_result();
                         <tr>
                             <th>S.No</th>
                             <th>Subject</th>
+                            <th>Description</th>
                             <th>Requester</th>
                             <th>Priority</th>
                             <th>Created</th>
@@ -149,7 +173,12 @@ $tickets = $stmt->get_result();
                         while ($t = $tickets->fetch_assoc()): ?>
                         <tr>
                             <td><?= $serial++ ?></td>
-                            <td><?= htmlspecialchars($t['subject']) ?></td>
+                               <td class="wrap-100"><?= htmlspecialchars($t['subject']) ?></td>
+
+<td class="wrap-200">
+    <?= htmlspecialchars(substr($t['description'], 0, 200)) ?>
+</td>
+
                             <td><?= htmlspecialchars($t['first_name'].' '.$t['last_name']) ?></td>
                             <td><span class="badge bg-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'secondary') ?>"><?= ucfirst($t['priority']) ?></span></td>
                             <td><?= date("d M Y", strtotime($t['created_at'])) ?></td>
@@ -190,7 +219,9 @@ $tickets = $stmt->get_result();
                 </div>
                 <hr>
                 <h6><i class="bi bi-file-text"></i> Description</h6>
-                <div id="modalDescription" class="bg-light p-4 rounded border" style="min-height: 120px; line-height: 1.7;"></div>
+                <div id="modalDescription" class="bg-light p-4 rounded border modal-wrap-200" 
+     style="min-height: 120px; line-height: 1.7;"></div>
+            </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>

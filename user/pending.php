@@ -155,6 +155,45 @@ $tickets = $stmt->get_result();
             width: 100%;
         }
     }
+/* Wrap long subject inside table */
+.table td:nth-child(2) {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 260px;
+}
+
+/* Wrap subject inside VIEW modal title */
+.modal-title-wrap {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 90% !important;
+    display: inline-block;
+}
+
+/* Wrap description inside modal */
+.modal-description {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+}
+/* Wrap SUBJECT column to 200px */
+.subject-wrap {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 200px !important;
+}
+
+/* Wrap DESCRIPTION column to 300px */
+.desc-wrap {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 300px !important;
+}
+
 
     @media (max-width: 576px) {
         .table-responsive {
@@ -215,6 +254,7 @@ $tickets = $stmt->get_result();
                         <tr>
                             <th>S.No</th>
                             <th>Subject</th>
+                            <th>Description</th>
                             <th>Priority</th>
                             <th>Team</th>
                             <th>Created</th>
@@ -227,8 +267,14 @@ $tickets = $stmt->get_result();
                         <tr>
                             <td><strong><?= $counter++ ?></strong></td>
 
-                            <td><?= htmlspecialchars($t['subject']) ?></td>
+                            <td class="subject-wrap">
+                                <?= htmlspecialchars($t['subject']) ?>
+                            </td>
 
+                            <td class="desc-wrap">
+                                <?= nl2br(htmlspecialchars(substr($t['description'], 0, 150))) ?>
+                                <?= strlen($t['description']) > 150 ? '...' : '' ?>
+                            </td>
                             <td>
                                 <span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
                                     <?= ucfirst($t['priority']) ?>
@@ -253,7 +299,7 @@ $tickets = $stmt->get_result();
                                 <div class="modal-content">
 
                                     <div class="modal-header">
-                                        <h5 class="modal-title">
+                                        <h5 class="modal-title modal-title-wrap">
                                             <i class="bi bi-ticket-perforated"></i>
                                             Ticket #<?= $t['id'] ?> - <?= htmlspecialchars($t['subject']) ?>
                                         </h5>
@@ -264,11 +310,10 @@ $tickets = $stmt->get_result();
                                         <div class="row">
                                             <div class="col-md-8">
                                                 <h6><strong>Description</strong></h6>
-                                                <div class="bg-light p-3 rounded">
-                                                    <?= nl2br(htmlspecialchars($t['description'] ?: 'No description provided.')) ?>
+                                                <div class="bg-light p-3 rounded modal-description">
+                                                     <?= nl2br(htmlspecialchars($t['description'] ?: 'No description provided.')) ?>
                                                 </div>
-                                            </div>
-
+                        </div>
                                             <div class="col-md-4 mt-3 mt-md-0">
                                                 <div class="bg-white p-3 border rounded shadow-sm">
                                                     <p><strong>Status:</strong> <span class="badge bg-warning">Pending</span></p>

@@ -88,6 +88,40 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
 /* Table responsive hover */
 .table-responsive { overflow-x: auto; }
 
+/* Subject and Description column wrap */
+.subject-col {
+    max-width: 200px;
+    white-space: normal;
+    word-wrap: break-word;
+}
+
+.desc-col {
+    max-width: 300px;
+    white-space: normal;
+    word-wrap: break-word;
+}
+/* Fix long description overflow inside modal */
+.modal-description-box {
+    max-width: 100%;
+    max-height: 300px;
+    overflow-y: auto;
+    white-space: normal;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+/* Wrap long subject in VIEW MODAL */
+.modal-title-wrap {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 90%;
+    display: inline-block;
+}
+
 /* Mobile responsiveness */
 @media (max-width: 991px) {
     .sidebar { left: -250px; position: fixed; width: 230px; }
@@ -146,6 +180,7 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                         <tr>
                             <th>S.No</th>
                             <th>Subject</th>
+                            <th>Description</th>
                             <th>Priority</th>
                             <th>Team</th>
                             <th>Created</th>
@@ -156,9 +191,17 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                         <?php $counter=1; while($t = $tickets->fetch_assoc()): ?>
                         <tr>
                             <td><strong><?= $counter++ ?></strong></td>
-                            <td><?= htmlspecialchars($t['subject']) ?></td>
-                            <td><span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
-                                <?= ucfirst($t['priority']) ?></span></td>
+                            <td class="subject-col"><?= htmlspecialchars($t['subject']) ?></td>
+
+                            <td class="desc-col">
+                                <?= htmlspecialchars(strlen($t['description']) > 200 
+                                    ? substr($t['description'], 0, 200) . "..." 
+                                    : $t['description']) ?>
+                            </td>
+
+                            <td>
+                                <span class="text-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success') ?>">
+
                             <td><?= htmlspecialchars($t['team']) ?></td>
                             <td><?= date("d M Y", strtotime($t['created_at'])) ?></td>
                             <td>
@@ -171,16 +214,21 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                             <div class="modal-dialog modal-lg">
                                 <div class="modal-content">
                                     <div class="modal-header">
-                                        <h5 class="modal-title">
-                                            <i class="bi bi-ticket-perforated"></i> Ticket #<?= $t['id'] ?> - <?= htmlspecialchars($t['subject']) ?>
-                                        </h5>
+                                        <h5 class="modal-title modal-title-wrap">
+    <i class="bi bi-ticket-perforated"></i>
+    Ticket #<?= $t['id'] ?> - <?= htmlspecialchars($t['subject']) ?>
+</h5>
+
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                     </div>
                                     <div class="modal-body">
                                         <div class="row">
                                             <div class="col-md-8">
                                                 <h6><strong>Full Description</strong></h6>
-                                                <div class="bg-light p-4 rounded"><?= nl2br(htmlspecialchars($t['description'] ?: 'No description provided.')) ?></div>
+                                                <div class="modal-description-box">
+                                                   <?= nl2br(htmlspecialchars($t['description'] ?: 'No description provided.')) ?>
+                                                </div>
+
                                             </div>
                                             <div class="col-md-4">
                                                 <div class="bg-white p-3 border rounded shadow-sm">

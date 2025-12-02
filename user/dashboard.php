@@ -92,6 +92,13 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
 .stat-label { color: #666; font-size: 0.9rem; margin-top: 8px; }
 .profile-btn { background: none; border: none; padding: 0; }
 
+.modal-title {
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    max-width: 90%;
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 991px) {
     .sidebar { position: fixed; left: -250px; transition: 0.3s; width: 230px; }
@@ -179,6 +186,7 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                         <tr>
                             <th>S.No</th>
                             <th>Subject</th>
+                            <th>Description</th>
                             <th>Status</th>
                             <th>Priority</th>
                             <th>Team</th>
@@ -198,7 +206,10 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                         ?>
                         <tr>
                             <td><strong><?php echo $counter++; ?></strong></td>
-                            <td><a href="#" class="text-decoration-none"><?php echo htmlspecialchars($t['subject']); ?></a></td>
+                            <td class="wrap-text" style="max-width: 200px;"><?php echo htmlspecialchars($t['subject']); ?></a></td>
+                            <td class="wrap-text" style="max-width: 300px;">
+                                <?= nl2br(htmlspecialchars($t['description'])) ?>
+                            </td>
                             <td><span class="badge rounded-pill <?= $status_badge ?>"><?= $status_display ?></span></td>
                             <td><span class="text-<?php echo $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'success'); ?>"><?php echo ucfirst($t['priority']); ?></span></td>
                             <td><?php echo htmlspecialchars($t['team'] ?: 'Not Set'); ?></td>
@@ -218,7 +229,7 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                                 <div class="modal-content">
                                     <div class="modal-header">
                                         <h5 class="modal-title">
-                                            <i class="bi bi-ticket-perforated"></i> Ticket #<?php echo $t['id']; ?> - <?php echo htmlspecialchars($t['subject']); ?>
+                                            <i class="bi bi-ticket-perforated "></i> Ticket #<?php echo $t['id']; ?> - <?php echo htmlspecialchars($t['subject']); ?>
                                         </h5>
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                     </div>

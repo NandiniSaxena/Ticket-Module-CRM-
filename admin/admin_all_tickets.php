@@ -313,6 +313,7 @@ $tickets = $stmt->get_result();
                         <tr>
                             <th>S.No</th>
                             <th>Subject</th>
+                            <th>Description</th>
                             <th>Requester</th>
                             <th>Assignee</th>
                             <th>Department</th>
@@ -325,7 +326,13 @@ $tickets = $stmt->get_result();
                         <?php $serial = 1; while ($t = $tickets->fetch_assoc()): ?>
                         <tr>
                             <td><strong><?= $serial++ ?></strong></td>
-                            <td><?= htmlspecialchars($t['subject']) ?></td>
+                            <td class="wrap-text"style="max-width: 200px;"><?= htmlspecialchars($t['subject']) ?></td>
+
+                            <td class="wrap-text" style="max-width: 300px;">
+                                <?= nl2br(htmlspecialchars($t['description'])) ?>
+                            </td>
+
+
                             <td><?= htmlspecialchars($t['req_first'] . ' ' . $t['req_last']) ?></td>
                             <td>
                                 <?php if ($t['ass_first']): ?>
@@ -370,11 +377,11 @@ $tickets = $stmt->get_result();
                                             <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
                                             <div class="mb-3">
                                                 <label>Subject</label>
-                                                <input type="text" name="subject" class="form-control" value="<?= htmlspecialchars($t['subject']) ?>" required>
+                                                <input type="text" name="subject" class="form-control wrap-text" value="<?= htmlspecialchars($t['subject']) ?>" required>
                                             </div>
                                             <div class="mb-3">
                                                 <label>Description</label>
-                                                <textarea name="description" class="form-control" rows="6" required><?= htmlspecialchars($t['description']) ?></textarea>
+                                                <textarea name="description" class="form-control wrap-text" rows="6" required><?= htmlspecialchars($t['description']) ?></textarea>
                                             </div>
                                             <div class="row g-3">
                                                 <div class="col-md-6">

@@ -147,6 +147,18 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
 .status-completed  { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
 .status-onhold     { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
 
+/* Limit column width and wrap text */
+.table td.subject-col,
+.table td.desc-col {
+    max-width: 200px;       /* subject column width */
+    white-space: normal;    /* allow wrapping */
+    word-wrap: break-word;
+}
+
+.table td.desc-col {
+    max-width: 300px;       /* description column width */
+}
+
 /* Mobile */
 @media (max-width: 991px) {
     .sidebar { left: -250px; width: 230px; }
@@ -217,6 +229,7 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                         <tr>
                             <th>S.No</th>
                             <th>Subject</th>
+                            <th>Description</th>
                             <th>Priority</th>
                             <th>Team</th>
                             <th>Status</th>
@@ -231,11 +244,12 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                     ?>
                         <tr>
                             <td><strong><?= $serial++ ?></strong></td>
-                            <td>
+                            <td class="subject-col">
                                 <a href="#" class="text-decoration-none text-dark" data-bs-toggle="modal" data-bs-target="#viewModal<?= $row['id'] ?>">
                                     <?= htmlspecialchars($row['subject']) ?>
                                 </a>
                             </td>
+                            <td class="desc-col"><?= htmlspecialchars($row['description']) ?></td>
                             <td><span class="text-<?= $row['priority']=='high'?'danger':($row['priority']=='medium'?'warning':'success') ?> fw-bold"><?= ucfirst($row['priority']) ?></span></td>
                             <td><?= htmlspecialchars($row['team']) ?></td>
                             <td><span class="status-btn status-<?= $row['status'] ?>"><?= $row['status']=='inprogress'?'In Progress':($row['status']=='onhold'?'On Hold':ucfirst($row['status'])) ?></span></td>

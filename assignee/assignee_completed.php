@@ -100,6 +100,28 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
 .modal-header { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
 
 .hamburger { display:none; font-size: 1.8rem; cursor:pointer; margin-right: 15px; }
+.wrap-100 {
+    max-width: 100px;
+    white-space: normal !important;
+    word-wrap: break-word;
+}
+
+.wrap-200 {
+    max-width: 200px;
+    white-space: normal !important;
+    word-wrap: break-word;
+}
+.modal-title {
+     white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    max-width: 90%;
+}
+
+.modal-wrap-200 {
+    max-width: 800px;
+    white-space: normal !important;
+    word-wrap: break-word;}
 
 @media (max-width:991px){
     .sidebar { left: -260px; }
@@ -155,6 +177,7 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                         <tr>
                             <th>S.No</th>
                             <th>Subject</th>
+                            <th>Description</th>
                             <th>Requester</th>
                             <th>Priority</th>
                             <th>Created</th>
@@ -165,7 +188,12 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                         <?php $serial = 1; while ($t = $tickets->fetch_assoc()): ?>
                         <tr>
                             <td><?= $serial++ ?></td>
-                            <td><?= htmlspecialchars($t['subject']) ?></td>
+                            <td class="wrap-100"><?= htmlspecialchars($t['subject']) ?></td>
+
+<td class="wrap-200">
+    <?= htmlspecialchars(substr($t['description'], 0, 200)) ?>
+</td>
+
                             <td><?= htmlspecialchars($t['first_name'].' '.$t['last_name']) ?></td>
                             <td><span class="badge bg-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'secondary') ?>"><?= ucfirst($t['priority']) ?></span></td>
                             <td><?= date("d M Y", strtotime($t['created_at'])) ?></td>
@@ -202,7 +230,8 @@ body { background: #f0f2f5; font-family: 'Segoe UI', Arial, sans-serif; }
                 </div>
                 <hr>
                 <h6><i class="bi bi-file-text"></i> Description</h6>
-                <div id="modalDescription" class="bg-light p-4 rounded border" style="min-height: 120px; line-height: 1.7;"></div>
+                <div id="modalDescription" class="bg-light p-4 rounded border modal-wrap-200" 
+     style="min-height: 120px; line-height: 1.7;"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>

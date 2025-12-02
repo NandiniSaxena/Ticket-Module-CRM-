@@ -68,7 +68,7 @@ $completed_tickets  = $conn->query("SELECT COUNT(*) FROM tickets WHERE assignee_
 
 // Fetch latest tickets
 $stmt = $conn->prepare("
-    SELECT t.id, t.subject, t.status, t.priority, t.created_at, u.first_name, u.last_name
+    SELECT t.id, t.subject, t.description,t.status, t.priority, t.created_at, u.first_name, u.last_name
     FROM tickets t
     LEFT JOIN users u ON t.requester_id = u.id
     WHERE t.assignee_id = ? AND t.deleted_at IS NULL
@@ -100,6 +100,31 @@ $recent_tickets = $stmt->get_result();
         .btn-open { background: linear-gradient(135deg, #667eea, #764ba2); border: none; color: white; }
         .btn-open:hover { background: linear-gradient(135deg, #764ba2, #667eea); color: white; }
         .modal-header { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .wrap-100 {
+    max-width: 100px;
+    white-space: normal !important;
+    word-wrap: break-word;
+}
+
+.wrap-200 {
+    max-width: 200px;
+    white-space: normal !important;
+    word-wrap: break-word;
+}
+.modal-title {
+     white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    max-width: 90%;
+}
+
+.modal-wrap-200 {
+    max-width: 800px;
+    white-space: normal !important;
+    word-wrap: break-word;
+}
+
+
     </style>
 </head>
 <body>
@@ -153,6 +178,7 @@ $recent_tickets = $stmt->get_result();
                     <tr>
                         <th>S.No</th>
                         <th>Ticket</th>
+                        <th>Description</th>
                         <th>Requester</th>
                         <th>Priority</th>
                         <th>Status</th>
@@ -172,7 +198,12 @@ $recent_tickets = $stmt->get_result();
                     ?>
                     <tr>
                         <td><strong><?= sprintf("%03d", $i++) ?></strong></td>
-                        <td><?= htmlspecialchars($t['subject']) ?></td>
+                       <td class="wrap-100"><?= htmlspecialchars($t['subject']) ?></td>
+
+<td class="wrap-200">
+    <?= htmlspecialchars(substr($t['description'], 0, 200)) ?>
+</td>
+
                         <td><?= htmlspecialchars($t['first_name'] . ' ' . $t['last_name']) ?></td>
                         <td><span class="badge bg-<?= $t['priority']=='high'?'danger':($t['priority']=='medium'?'warning':'secondary') ?>"><?= ucfirst($t['priority']) ?></span></td>
                         <td>
@@ -207,8 +238,9 @@ $recent_tickets = $stmt->get_result();
     <div class="modal-dialog modal-lg">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header text-white">
-                <h5 class="modal-title"><strong>Ticket #<span id="modalTicketId"></span></strong> - <span id="modalSubject"></span></h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title"><strong>Ticket #<span id="modalTicketId"></span></strong> - <span id="modalSubject" class="modal-wrap-100"></span>
+
+                <!-- <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button> -->
             </div>
             <div class="modal-body">
                 <div class="row mb-4">
@@ -223,8 +255,8 @@ $recent_tickets = $stmt->get_result();
                 </div>
                 <hr>
                 <h6><i class="bi bi-file-text"></i> Description</h6>
-                <div id="modalDescription" class="bg-light p-4 rounded border" style="min-height: 120px; line-height: 1.7;"></div>
-            </div>
+               <div id="modalDescription" class="bg-light p-4 rounded border modal-wrap-200" 
+     style="min-height: 120px; line-height: 1.7;"></div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             </div>
